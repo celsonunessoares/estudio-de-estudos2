@@ -1,0 +1,1203 @@
+const $ = (s) => document.querySelector(s),
+  A = $("article"),
+  D = $("dialog"),
+  H = $("header"),
+  S = $("aside"),
+  esc = (x) =>
+    String(x ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;"),
+  id = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),
+  I = (x) => `<i data-lucide="${esc(x)}"></i>`,
+  B = (t, a, i = "", c = "") =>
+    `<button type=button class="${c}" onclick="${esc(a)}" title="${esc(t || i)}">${i ? I(i) : ""}${esc(t)}</button>`,
+  P = (t, a, i) => B(t, a, i, "primary"),
+  F = (n, t, v = "", type = "text", attr = "") =>
+    `<label>${t}<input id="${n}" type="${type}" value="${esc(v)}" ${attr}></label>`,
+  T = (n, t, v = "") =>
+    `<label>${t}<textarea id="${n}">${esc(v)}</textarea></label>`,
+  sel = (n, arr, v, change = "") =>
+    `<select id="${n}" onchange="${esc(change)}">${arr.map((x, i) => `<option value="${i}" ${i == v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`,
+  val = (n) => $("#" + n).value.trim(),
+  icons = () => lucide.createIcons(),
+  bar = (v) => `<div class=bar><i style="width:${v}%"></i></div>`,
+  pct = (a, b) => (b ? Math.round((100 * a) / b) : 0),
+  box = (x) => `<div class=box>${x}</div>`,
+  row = (x) => `<div class=row>${x}</div>`,
+  day = (t) => new Date(t).toLocaleDateString("sv-SE"),
+  clock = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+let X,
+  rev,
+  d = -1,
+  page = 0,
+  timer,
+  queue = Promise.resolve(),
+  failed = false;
+const colors = [
+    "#485ee6",
+    "#0b937f",
+    "#9451ce",
+    "#d56a20",
+    "#247eba",
+    "#d64b78",
+    "#559331",
+    "#b57a09",
+  ],
+  symbols =
+    "book-open atom flask-conical calculator globe-2 dna landmark lightbulb graduation-cap brain code microscope music palette pencil scale".split(
+      " ",
+    ),
+  menu = [
+    "Início",
+    "Disciplinas",
+    "Materiais",
+    "Iniciar Quiz",
+    "Banco de Questões",
+    "Importar Questões",
+    "Revisar Erros",
+    "Favoritos",
+    "Desempenho",
+    "Anotações",
+    "Configurações",
+    "Lixeira",
+  ],
+  mi =
+    "house layout-grid folder-open circle-play library-big file-input rotate-ccw star chart-no-axes-combined notebook-pen settings trash-2".split(
+      " ",
+    ),
+  brand = `<b class=brand>${I("layers")}<div>Estúdio<span>.</span></div></b>`;
+function msg(t) {
+  let o = $("output");
+  o.hidden = false;
+  o.textContent = t;
+  clearTimeout(o.t);
+  o.t = setTimeout(() => (o.hidden = true), 4000);
+}
+async function api(path, x) {
+  let r = await fetch(
+    "/" + path,
+    x === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: {
+            "X-Estudio": 1,
+            ...(x instanceof FormData
+              ? {}
+              : { "Content-Type": "application/json" }),
+          },
+          body: x instanceof FormData ? x : JSON.stringify(x),
+        },
+  );
+  if (!r.ok)
+    throw Error(
+      r.status == 409
+        ? "Dados alterados em outro dispositivo. Recarregue a página."
+        : r.status == 401
+          ? "Acesso negado. Entre novamente."
+          : r.status == 413
+            ? "Arquivo acima do limite."
+            : "Operação falhou. Confira o arquivo e a conexão.",
+    );
+  return r.json();
+}
+function save() {
+  let data = X;
+  queue = queue
+    .then(async () => {
+      if (!failed) rev = await api("state", { rev, data });
+    })
+    .catch((e) => {
+      failed = true;
+      alert(
+        "Alterações não salvas. " +
+          e.message +
+          " Recarregue antes de continuar.",
+      );
+    });
+  return queue;
+}
+function modal(t, h) {
+  D.innerHTML = `<div class=line><h2>${esc(t)}</h2>${B("", "D.close()", "x", "plain")}</div>${h}`;
+  D.showModal();
+  icons();
+}
+function theme() {
+  document.body.classList.toggle("dark", localStorage.dark == "1");
+}
+function toggle() {
+  localStorage.dark = localStorage.dark == "1" ? 0 : 1;
+  theme();
+  shell();
+}
+theme();
+const narrow = () => innerWidth <= 930;
+document.body.classList.toggle("hide", narrow());
+document.addEventListener("click", (e) => {
+  if (narrow() && !e.target.closest("aside,#hamb"))
+    document.body.classList.add("hide");
+});
+async function boot() {
+  try {
+    let s = await api("state");
+    rev = s.rev;
+    X = s.data || {
+      d: colors.map((c, i) => ({
+        name: "Disciplina 0" + (i + 1),
+        c,
+        icon: symbols[i],
+      })),
+      q: [],
+      history: [],
+      files: [],
+      folders: [],
+      notes: [],
+      goal: 10,
+    };
+    if (!s.data) await save();
+    go(0);
+  } catch (e) {
+    S.hidden = H.hidden = true;
+    document.body.classList.add("hide");
+    A.innerHTML = `<form class="box login">${brand}<h2>Seu espaço de estudos</h2>${F("pw", "Senha pessoal", "", "password", "required")}<button class=primary>Entrar</button></form>`;
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api("login", { pw: val("pw") });
+        location.reload();
+      } catch (e) {
+        msg(e.message);
+      }
+    };
+    icons();
+  }
+}
+const names = () => X.d.map((s) => s.name),
+  scope = (o) => d < 0 || o.d === d,
+  subject = (n = "sub", v = d) => sel(n, names(), Math.max(v, 0)),
+  filterD = () =>
+    sel(
+      "filterD",
+      ["Todas as disciplinas", ...names()],
+      d + 1,
+      "go(page,+this.value-1)",
+    ),
+  back = () => B("Voltar à disciplina", "go(12,d)", "arrow-left");
+function shell() {
+  S.innerHTML =
+    brand +
+    menu
+      .map(
+        (t, i) =>
+          ([0, 3, 10].includes(i)
+            ? `<small>${i == 0 ? "PRINCIPAL" : i == 3 ? "ESTUDOS" : "SISTEMA"}</small>`
+            : "") + B(t, `go(${i})`, mi[i], page == i ? "on" : ""),
+      )
+      .join("");
+  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
+  icons();
+}
+async function logout() {
+  pause();
+  await queue;
+  await api("logout", {});
+  location.reload();
+}
+function go(i, s = -1) {
+  pause();
+  D.close();
+  page = i;
+  d = s;
+  if (narrow()) document.body.classList.add("hide");
+  shell();
+  A.innerHTML =
+    (d >= 0 && i != 12 ? row(back() + esc(names()[d])) + "<br>" : "") +
+    `<h1>${esc(i === 12 ? names()[d] : i === 0 ? "" : menu[i])}</h1>`;
+  [
+    home,
+    home,
+    materials,
+    setup,
+    bank,
+    imports,
+    bank,
+    favs,
+    stats,
+    notes,
+    settings,
+    trash,
+    inside,
+  ][i]();
+  icons();
+  scrollTo(0, 0);
+}
+function answers() {
+  return X.history.flatMap((h) =>
+    h.items
+      .filter((a) => a.answer != null)
+      .map((a) => ({ ...a.q, ok: a.answer === a.q.key, date: h.date })),
+  );
+}
+function latest() {
+  return new Map(answers().map((a) => [a.id, a.ok]));
+}
+function home() {
+  let all = answers(),
+    seen = latest(),
+    today = all.filter((a) => day(a.date) == day(Date.now())).length;
+  A.innerHTML =
+    (page
+      ? ""
+      : `<section class=hero><h1>Meu espaço de estudos</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas</p>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + B("Importar questões", "go(5)", "file-input"))}</section>`) +
+    `<div class=line><h2>Minhas disciplinas</h2>${B("Personalizar", "editD(0)", "sliders-horizontal")}</div><div class=grid>` +
+    X.d
+      .map((s, i) => {
+        let q = X.q.filter((a) => a.d == i),
+          a = all.filter((a) => a.d == i),
+          v = pct(q.filter((x) => seen.has(x.id)).length, q.length);
+        return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span>${B("", `event.stopPropagation();editD(${i})`, "pencil", "plain")}</div><h3>${esc(s.name)}</h3><div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} arquivos ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${pct(a.filter((x) => x.ok).length, a.length)}%</b></div><div class=line>Progresso <b>${v}%</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
+      })
+      .join("") +
+    "</div>";
+}
+function editD(i) {
+  let s = X.d[i];
+  modal(
+    "Personalizar disciplina",
+    sel("sd", names(), i, "editD(+this.value)") +
+      F("dn", "Nome", s.name) +
+      F("dc", "Cor", s.c, "color") +
+      row(
+        symbols
+          .map((x, k) =>
+            B(
+              "",
+              `document.querySelectorAll('dialog .row button').forEach(b=>b.className='');this.className='on';this.parentNode.dataset.icon='${x}'`,
+              x,
+              x == s.icon ? "on" : "",
+            ),
+          )
+          .join(""),
+      ) +
+      "<br>" +
+      P(
+        "Salvar",
+        `if(val('dn')){X.d[${i}]={name:val('dn'),c:val('dc'),icon:$('dialog .row').dataset.icon||X.d[${i}].icon};save();go(page,d)}`,
+      ),
+  );
+}
+function inside() {
+  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].map((j, k) => B(["Materiais do Professor", "Upload de Arquivos", "Quiz", "Banco de Questões", "Revisar Erros", "Favoritos", "Meu Desempenho", "Minhas Anotações"][k], j == 13 ? "go(2,d);upload()" : `go(${j},d)`, mi[j] || "upload", "box")).join("")}</div>`;
+}
+
+function form(f) {
+  let b = new FormData();
+  b.append("file", f);
+  return b;
+}
+function folders(s) {
+  return ["", ...X.folders.filter((f) => f.d == s).map((f) => f.path)];
+}
+function folderSelect(s, path = "") {
+  let a = folders(s);
+  return sel(
+    "folder",
+    a.map((x) => x || "Raiz"),
+    a.indexOf(path),
+  );
+}
+function materials() {
+  A.innerHTML +=
+    row(
+      filterD() +
+        P("Upload de arquivos", "upload()", "upload") +
+        B("Nova pasta", "newFolder()", "folder-plus"),
+    ) +
+    `<br><div class=row><input id=search placeholder="Buscar arquivo ou assunto" oninput="files()">${sel("sort", ["Mais recentes", "Nome", "Tamanho"], 0, "files()")}${d >= 0 ? sel("path", ["Todas as pastas", ...folders(d).map((x) => x || "Raiz")], 0, "files()") : ""}</div><section></section>`;
+  files();
+}
+function newFolder() {
+  modal(
+    "Nova pasta",
+    sel(
+      "sub",
+      names(),
+      Math.max(d, 0),
+      "$('#folders').innerHTML=folderSelect(+this.value)",
+    ) +
+      `<div id=folders>${folderSelect(Math.max(d, 0))}</div>` +
+      F("fn", "Nome") +
+      P(
+        "Criar",
+        `let s=+val('sub'),path=[folders(s)[+val('folder')],val('fn')].filter(Boolean).join('/');if(val('fn')&&!folders(s).includes(path)){X.folders.push({d:s,path});save();go(2,s)}`,
+      ),
+  );
+}
+function upload(i = -1) {
+  let f = X.files[i] || { d: Math.max(d, 0) };
+  modal(
+    i < 0 ? "Upload de arquivos" : "Editar material",
+    sel(
+      "sub",
+      names(),
+      f.d,
+      "$('#folders').innerHTML=folderSelect(+this.value)",
+    ) +
+      `<div id=folders>${folderSelect(f.d, f.path)}</div>` +
+      (i < 0
+        ? `<div class=drop ondragover="event.preventDefault()" ondrop="event.preventDefault();$('#up').files=event.dataTransfer.files">Arraste seus arquivos aqui<input type=file multiple id=up></div><progress value=0 max=100></progress>`
+        : F("fn", "Nome", f.name)) +
+      ["Professor", "Aula", "Unidade", "Assunto"]
+        .map((x, k) => F("m" + k, x, f.meta?.[k]))
+        .join("") +
+      P(i < 0 ? "Enviar" : "Salvar", `sendFiles(${i},this)`),
+  );
+}
+async function sendFiles(i, b) {
+  let s = +val("sub"),
+    obj = {
+      d: s,
+      path: folders(s)[+val("folder")],
+      meta: [0, 1, 2, 3].map((k) => val("m" + k)),
+    };
+  if (i >= 0) {
+    if (!val("fn")) return;
+    Object.assign(X.files[i], obj, { name: val("fn") });
+  } else {
+    let list = [...$("#up").files];
+    if (!list.length) return alert("Escolha arquivos.");
+    b.disabled = true;
+    let prog = $("progress");
+    for (let [j, f] of list.entries()) {
+      try {
+        let key = await new Promise((ok, no) => {
+          let r = new XMLHttpRequest();
+          r.open("POST", "/upload");
+          r.setRequestHeader("X-Estudio", 1);
+          r.upload.onprogress = (e) =>
+            (prog.value = (100 * (j + e.loaded / e.total)) / list.length);
+          r.onerror = no;
+          r.onload = () =>
+            r.status == 200 ? ok(JSON.parse(r.response)) : no();
+          r.send(form(f));
+        });
+        X.files.push({
+          ...obj,
+          key,
+          name: f.name,
+          size: f.size,
+          date: Date.now(),
+        });
+        await save();
+      } catch {
+        alert("Falha no envio de " + f.name + ". Verifique formato e tamanho.");
+      }
+    }
+  }
+  await save();
+  go(2, s);
+}
+function files() {
+  let q = $("#search")?.value.toLowerCase() || "",
+    p = $("#path")?.selectedIndex || 0;
+  $("section").innerHTML =
+    X.files
+      .map((f, i) => ({ ...f, i }))
+      .filter(
+        (f) =>
+          scope(f) &&
+          !!f.trash == (page == 11) &&
+          (page != 7 || f.fav) &&
+          (!p || f.path == folders(d)[p - 1]) &&
+          [f.name, ...f.meta].join(" ").toLowerCase().includes(q),
+      )
+      .sort(
+        (a, b) =>
+          [b.date - a.date, a.name.localeCompare(b.name), b.size - a.size][
+            $("#sort")?.selectedIndex || 0
+          ],
+      )
+      .map((f) =>
+        box(
+          `<h3>${esc(f.name)}</h3><p>${esc([names()[f.d], f.path, ...f.meta, Math.ceil(f.size / 1024) + " KB", day(f.date)].filter(Boolean).join(" · "))}</p>` +
+            row(
+              (f.trash
+                ? ""
+                : B("Editar / mover", `upload(${f.i})`) +
+                  B(
+                    f.fav ? "Desfavoritar" : "Favoritar",
+                    `X.files[${f.i}].fav=!X.files[${f.i}].fav;save();files()`,
+                    "star",
+                  ) +
+                  (/\.(pdf|png|webp|jpe?g|txt)$/.test(f.key)
+                    ? B("Visualizar", `preview(${f.i})`)
+                    : "")) +
+                `<a href="/f/${esc(f.key)}" download="${esc(f.name)}">Baixar</a>` +
+                B(
+                  f.trash ? "Restaurar" : "Excluir",
+                  `if(X.files[${f.i}].trash||confirm('Mover para a lixeira?')){X.files[${f.i}].trash=!X.files[${f.i}].trash;save();files()}`,
+                ),
+            ),
+        ),
+      )
+      .join("") || box("Nenhum material encontrado.");
+  icons();
+}
+function preview(i) {
+  let f = X.files[i];
+  modal(f.name, `<iframe src="/f/${esc(f.key)}"></iframe>`);
+}
+function trash() {
+  A.innerHTML += "<section></section>";
+  files();
+}
+function favs() {
+  trash();
+  bank();
+}
+function notes() {
+  A.innerHTML +=
+    row(filterD() + P("Nova anotação", "note()", "plus")) +
+    X.notes
+      .map((n, i) =>
+        scope(n)
+          ? box(
+              `<b>${esc(names()[n.d])}</b><pre>${esc(n.text)}</pre>` +
+                B("Editar", `note(${i})`) +
+                B(
+                  "Excluir",
+                  `if(confirm('Excluir anotação?')){X.notes.splice(${i},1);save();go(9,d)}`,
+                ),
+            )
+          : "",
+      )
+      .join("");
+}
+function note(i = X.notes.length) {
+  modal(
+    "Anotação",
+    subject("sub", X.notes[i]?.d ?? d) +
+      T("nt", "Texto", X.notes[i]?.text) +
+      P(
+        "Salvar",
+        `if(val('nt')){X.notes[${i}]={d:+val('sub'),text:val('nt')};save();go(9,d)}`,
+      ),
+  );
+}
+const levels = ["Fácil", "Média", "Difícil"],
+  letters = "ABCD",
+  norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+function parse(s) {
+  s = s.replace(/\r/g, "");
+  let [body, g = ""] = s.split(/^\s*GABARITO\s*:?\s*/im),
+    keys = {};
+  for (let m of g.matchAll(/(\d+)\s*[-.):]\s*([A-D])\b/gi)) keys[m[1]] = m[2];
+  return body
+    .trim()
+    .split(/(?=^\s*\d+[.)]\s+)/m)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => {
+      let conflict = false,
+        num = t.match(/^(\d+)[.)]\s+/),
+        r = [t.replace(/^\d+[.)]\s+/, "")],
+        last = 0;
+      r[0] = "";
+      for (let line of t.replace(/^\d+[.)]\s+/, "").split("\n")) {
+        let m = line
+          .trim()
+          .match(/^(?:([A-D])\s*[.)-]|(RESPOSTA|COMENT[ÁA]RIO)\s*:)\s*(.*)/i);
+        if (m) {
+          last = m[1]
+            ? letters.indexOf(m[1].toUpperCase()) + 1
+            : /resp/i.test(m[2])
+              ? 5
+              : 6;
+          if (r[last]) conflict = true;
+          r[last] = m[3];
+        } else r[last] = (r[last] + " " + line).trim();
+      }
+      let separate = keys[num?.[1]];
+      r[5] =
+        conflict ||
+        (separate && r[5] && separate.toUpperCase() != r[5].toUpperCase())
+          ? ""
+          : r[5] || separate || "";
+      return r;
+    });
+}
+let rows = [];
+function imports() {
+  rows = [];
+  A.innerHTML +=
+    box(
+      row(
+        sel("sub", names(), Math.max(0, d), "if(rows.length)review(rows)") +
+          F("topic", "", "", "text", 'placeholder="Assunto padrão"'),
+      ) +
+        `<br><a href="/modelo">Baixar modelo de importação</a><p>XLSX, CSV, DOCX, TXT ou PDF</p><label><input id=ocr type=checkbox> Forçar OCR em PDF</label><input id=source type=file onchange="extractFile(this)"><p id=status></p>` +
+        T("raw", "Importar questões em massa") +
+        P("Conferir questões", 'review(parse(val("raw")))'),
+    ) + "<section></section>";
+  $("#raw").placeholder =
+    "1. Enunciado\nA) ...\nB) ...\nC) ...\nD) ...\nRESPOSTA: B\nCOMENTÁRIO: ...";
+  $("#raw").style.height = "230px";
+}
+async function extractFile(el) {
+  if (!el.files.length) return;
+  let b = form(el.files[0]);
+  if ($("#ocr").checked) b.append("ocr", "1");
+  $("#status").textContent = "Extraindo conteúdo…";
+  try {
+    let v = await api("extract", b);
+    $("#status").textContent = "Confira o conteúdo extraído antes de salvar.";
+    $("#raw").value = typeof v == "string" ? v : "";
+    review(Array.isArray(v) ? v : parse(v));
+  } catch (e) {
+    $("#status").textContent = e.message;
+  }
+}
+function make(r, s) {
+  let a = Array.from({ length: 9 }, (_, i) => String(r[i] || "").trim()),
+    key = a[5].toUpperCase();
+  return {
+    d: s,
+    id: id(),
+    text: a[0],
+    opts: a.slice(1, 5),
+    key: /^[A-D]$/.test(key) ? letters.indexOf(key) : -1,
+    comment: a[6],
+    topic: a[7] || $("#topic")?.value.trim() || "Geral",
+    level:
+      levels.find(
+        (l) => l.localeCompare(a[8], "pt", { sensitivity: "base" }) === 0,
+      ) ||
+      a[8] ||
+      "Média",
+  };
+}
+function check(q) {
+  return !q.text || q.opts.some((x) => !x)
+    ? "Incompleta"
+    : q.key < 0
+      ? "Revisar gabarito"
+      : "";
+}
+function review(data, offset = 0) {
+  rows = data.filter((r) => r.some(Boolean));
+  let s = +val("sub"),
+    seen = new Set(X.q.filter((q) => q.d == s).map((q) => norm(q.text))),
+    count = 0;
+  let html = rows
+    .map((r, i) => {
+      let q = make(r, s),
+        k = norm(q.text),
+        err = check(q) || (seen.has(k) ? "Duplicada" : "");
+      if (!err) {
+        count++;
+        seen.add(k);
+      }
+      if (i < offset || i >= offset + 25) return "";
+      return `<details class=box><summary>${i + 1}. ${esc(q.text)} · <b>${err || "Pronta"}</b></summary>${["Questão", "A", "B", "C", "D", "Gabarito (A–D)", "Comentário", "Assunto", "Dificuldade"].map((x, j) => F("r" + i + "_" + j, x, r[j], "text", `onchange="rows[${i}][${j}]=this.value"`)).join("")}</details>`;
+    })
+    .join("");
+  $("section").innerHTML =
+    `<h2>Prévia · ${count} de ${rows.length} prontas</h2><p>Abra cada questão para corrigir. Duplicadas e pendentes ficam de fora.</p>` +
+    row(
+      (offset ? B("Anteriores", "review(rows," + (offset - 25) + ")") : "") +
+        (offset + 25 < rows.length
+          ? B("Próximas", "review(rows," + (offset + 25) + ")")
+          : "") +
+        B("Revalidar", "review(rows)") +
+        P("Importar prontas", "commit()"),
+    ) +
+    html;
+  icons();
+}
+function commit() {
+  let s = +val("sub"),
+    seen = new Set(X.q.filter((q) => q.d == s).map((q) => norm(q.text))),
+    list = [],
+    rest = [];
+  for (let r of rows) {
+    let q = make(r, s),
+      k = norm(q.text);
+    if (check(q) || seen.has(k)) rest.push(r);
+    else {
+      seen.add(k);
+      list.push(q);
+    }
+  }
+  if (!list.length) return review(rows);
+  if (confirm("Importar " + list.length + " questões em " + names()[s] + "?")) {
+    X.q.push(...list);
+    save();
+    if (rest.length) review(rest);
+    else go(4, s);
+    msg(list.length + " questões importadas.");
+  }
+}
+
+let pg, selected;
+function bank() {
+  pg = 0;
+  selected = new Set();
+  A.innerHTML +=
+    `<h2>Questões</h2>` +
+    row(
+      filterD() +
+        P("Nova questão", "editQ()", "plus") +
+        B("Importar questões em massa", "go(5,d)") +
+        B("Exportar CSV", "exportQ()") +
+        (page == 6 ? P("Revisar erros", 'go(3,d);$("#mode").value=3') : ""),
+    ) +
+    box(
+      row(
+        `<input id=find placeholder="Pesquisar" oninput="pg=0;listing()"><label><input type=checkbox id=dup onchange="pg=0;listing()"> Repetidas</label>` +
+          B("Selecionar página", "mark()") +
+          B("Transferir", "transfer()") +
+          B("Excluir", "removeQ()"),
+      ),
+    ) +
+    "<div id=list></div>";
+  listing();
+}
+function duplicates() {
+  let counts = new Map();
+  for (let q of X.q) {
+    let k = norm(q.text);
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  return counts;
+}
+function filtered() {
+  let term = norm(val("find")),
+    only = $("#dup").checked,
+    last = latest(),
+    dups = duplicates();
+  return X.q.filter(
+    (q) =>
+      scope(q) &&
+      (page != 6 || last.get(q.id) === false) &&
+      (page != 7 || q.fav) &&
+      (!only || dups.get(norm(q.text)) > 1) &&
+      norm([q.text, ...q.opts, q.topic, q.prof, q.comment].join(" ")).includes(
+        term,
+      ),
+  );
+}
+function mark() {
+  filtered()
+    .slice(pg * 20, pg * 20 + 20)
+    .forEach((q) => selected.add(q.id));
+  listing();
+}
+function listing() {
+  let arr = filtered();
+  pg = Math.max(0, Math.min(pg, Math.ceil(arr.length / 20) - 1));
+  $("#list").innerHTML =
+    row(
+      B("", "pg--;listing()", "chevron-left") +
+        `${arr.length} questões · página ${pg + 1} · ${selected.size} selecionadas` +
+        B("", "pg++;listing()", "chevron-right"),
+    ) +
+    arr
+      .slice(pg * 20, pg * 20 + 20)
+      .map((q) => {
+        let i = X.q.indexOf(q);
+        return box(
+          `<label><input type=checkbox ${selected.has(q.id) ? "checked" : ""} onchange="choose(${i},this.checked)"> ${esc([names()[q.d], q.topic, q.level, q.prof, q.report ? "⚑ " + q.report : ""].filter(Boolean).join(" · "))}</label><pre>${esc(q.text)}</pre>` +
+            row(
+              B("Editar", `editQ(${i})`) +
+                B("Duplicar", `editQ(${i},true)`) +
+                B(q.off ? "Ativar" : "Desativar", `flip(${i},'off')`) +
+                B(
+                  q.fav ? "Desfavoritar" : "Favoritar",
+                  `flip(${i},'fav')`,
+                  "star",
+                ) +
+                B("Excluir", `removeQ(${i})`),
+            ),
+        );
+      })
+      .join("");
+  icons();
+}
+function choose(i, v) {
+  selected[v ? "add" : "delete"](X.q[i].id);
+  listing();
+}
+function flip(i, k) {
+  X.q[i][k] = !X.q[i][k];
+  save();
+  listing();
+}
+function removeQ(i) {
+  let ids = i == null ? selected : new Set([X.q[i].id]);
+  if (!ids.size) return msg("Selecione questões.");
+  if (confirm("Excluir " + ids.size + " questão(ões)?")) {
+    X.q = X.q.filter((q) => !ids.has(q.id));
+    selected.clear();
+    save();
+    listing();
+  }
+}
+function transfer() {
+  if (!selected.size) return msg("Selecione questões.");
+  modal(
+    "Transferir para",
+    subject() +
+      P(
+        "Mover",
+        `X.q.filter(q=>selected.has(q.id)).forEach(q=>q.d=+val('sub'));selected.clear();save();D.close();listing()`,
+      ),
+  );
+}
+function exportQ() {
+  let a = [
+      [
+        "Questão",
+        ...letters,
+        "Gabarito",
+        "Comentário",
+        "Assunto",
+        "Dificuldade",
+        "Disciplina",
+        "Professor",
+      ],
+      ...filtered().map((q) => [
+        q.text,
+        ...q.opts,
+        letters[q.key],
+        q.comment,
+        q.topic,
+        q.level,
+        names()[q.d],
+        q.prof,
+      ]),
+    ],
+    link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([
+      "\ufeff" +
+        a
+          .map((r) =>
+            r
+              .map(
+                (x) =>
+                  '"' +
+                  String(x || "")
+                    .replace(/^[=+@-]/, "'$&")
+                    .replaceAll('"', '""') +
+                  '"',
+              )
+              .join(";"),
+          )
+          .join("\r\n"),
+    ]),
+  );
+  link.download = "questoes.csv";
+  link.click();
+}
+function editQ(i = -1, copy = false) {
+  let q = X.q[i] || {};
+  modal(
+    "Questão",
+    subject("sub", q.d ?? d) +
+      F("topic", "Assunto", q.topic) +
+      F("prof", "Professor", q.prof) +
+      sel("level", levels, Math.max(0, levels.indexOf(q.level || "Média"))) +
+      T("text", "Enunciado", q.text) +
+      `<input id=pic type=file accept="image/jpeg,image/png">${q.pic ? "<label><input type=checkbox id=clear> Remover imagem atual</label>" : ""}` +
+      [...letters].map((l, j) => F("alt" + j, l, q.opts?.[j])).join("") +
+      sel("key", ["Selecione o gabarito", ...letters], (q.key ?? -1) + 1) +
+      T("comment", "Comentário", q.comment) +
+      (q.report ? F("report", "Erro reportado", q.report) : "") +
+      row(
+        [false, true]
+          .map((v) =>
+            P(
+              v ? "Salvar e adicionar outra" : "Salvar",
+              `saveQ(${i},${copy},${v})`,
+            ),
+          )
+          .join(""),
+      ),
+  );
+}
+async function saveQ(i, copy, more) {
+  let old = X.q[i] || {},
+    q = make(
+      [
+        val("text"),
+        ...[0, 1, 2, 3].map((j) => val("alt" + j)),
+        letters[+val("key") - 1],
+        val("comment"),
+        val("topic"),
+        levels[val("level")],
+      ],
+      +val("sub"),
+    );
+  if (check(q)) return alert(check(q));
+  q.prof = val("prof");
+  q.report = $("#report")?.value;
+  q.pic = $("#clear")?.checked ? null : old.pic;
+  let f = $("#pic").files[0];
+  if (f) {
+    if (!/\.(png|jpe?g)$/i.test(f.name)) return alert("Use PNG ou JPEG.");
+    try {
+      q.pic = await api("upload", form(f));
+    } catch (e) {
+      return alert(e.message);
+    }
+  }
+  if (i < 0 || copy) X.q.push(q);
+  else Object.assign(old, q, { id: old.id });
+  save();
+  D.close();
+  listing();
+  if (more) {
+    editQ();
+    $("#sub").value = q.d;
+    $("#topic").value = q.topic;
+    $("#prof").value = q.prof;
+  }
+}
+const modes = [
+    "Estudo",
+    "Simulado",
+    "Aleatório",
+    "Revisão",
+    "Favoritos",
+    "Inéditas",
+    "Cronometrado",
+    "Geral",
+  ],
+  amount = [5, 10, 15, 20, 30, 50, 100, "Todas", "Personalizada"];
+function setup() {
+  let topics = [...new Set(X.q.filter(scope).map((q) => q.topic))];
+  A.innerHTML +=
+    (X.run ? box(P("Continuar quiz", "resume()")) : "") +
+    box(
+      "Disciplina" +
+        filterD() +
+        "Modo" +
+        sel("mode", modes, 0, "$('#timefield').hidden=this.value!=6") +
+        "Quantidade" +
+        sel("amount", amount, 1, "$('#custom').hidden=this.value!=8") +
+        `<div hidden id=custom>${F("num", "Quantidade", 10, "number")}</div><div hidden id=timefield>${F("minutes", "Minutos", 30, "number")}</div>` +
+        "Assunto" +
+        sel("topicF", ["Todos", ...topics], 0) +
+        "Dificuldade" +
+        sel("lev", ["Todas", ...levels], 0) +
+        `<label><input type=checkbox id=shuffle> Embaralhar questões</label> <label><input type=checkbox id=alts> Embaralhar alternativas</label><br><br>` +
+        P("Começar quiz", "start()", "play"),
+    );
+}
+function mix(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function start() {
+  let mode = +val("mode"),
+    last = latest(),
+    seen = new Set(),
+    n = +val("amount"),
+    limit = mode == 6 ? 60 * +val("minutes") : 0;
+  let topicFilter = +val("topicF")
+      ? $("#topicF").selectedOptions[0].text
+      : null,
+    levelFilter = levels[val("lev") - 1];
+  let list = X.q.filter(
+    (q) =>
+      !q.off &&
+      (mode == 7 || scope(q)) &&
+      (!topicFilter || q.topic == topicFilter) &&
+      (!levelFilter || q.level == levelFilter) &&
+      (mode != 3 || last.get(q.id) === false) &&
+      (mode != 4 || q.fav) &&
+      (mode != 5 || !last.has(q.id)) &&
+      !seen.has(norm(q.text)) &&
+      seen.add(norm(q.text)),
+  );
+  if (mode == 2 || $("#shuffle").checked) mix(list);
+  if ((n == 8 && !(+val("num") >= 1)) || (mode == 6 && !(limit > 0)))
+    return msg("Informe um valor positivo.");
+  list = list.slice(0, n == 7 ? list.length : n == 8 ? +val("num") : amount[n]);
+  if (!list.length) return msg("Nenhuma questão disponível com esses filtros.");
+  if (X.run && !confirm("Substituir o quiz pausado?")) return;
+  begin(list, mode, limit, $("#alts").checked);
+}
+function begin(list, mode, limit, shuffle) {
+  X.run = {
+    mode,
+    limit,
+    shuffle,
+    pos: 0,
+    time: 0,
+    items: list.map((q) => ({
+      q: structuredClone(q),
+      order: shuffle ? mix([0, 1, 2, 3]) : [0, 1, 2, 3],
+    })),
+  };
+  resume();
+}
+let since;
+function elapsed() {
+  return X.run.time + Math.floor((Date.now() - since) / 1000);
+}
+function pause() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    if (X.run) {
+      X.run.time = elapsed();
+      save();
+    }
+  }
+}
+function resume() {
+  if (timer) return;
+  since = Date.now();
+  save();
+  quiz();
+  timer = setInterval(() => {
+    let r = X.run;
+    if (!r) return;
+    let t = elapsed();
+    if (r.limit && t >= r.limit) return finish(true);
+    $("#clock").textContent = clock(r.limit ? r.limit - t : t);
+    if (t - r.time >= 15) {
+      r.time = t;
+      since = Date.now();
+      save();
+    }
+  }, 500);
+}
+function quiz() {
+  let r = X.run,
+    a = r.items[r.pos],
+    q = a.q,
+    live = X.q.find((v) => v.id == q.id),
+    show = r.mode === 0 && a.answer != null,
+    v = pct(r.pos + 1, r.items.length);
+  A.innerHTML = `<div class=quiz>${box(`<div class=line><b>${esc(names()[q.d])} · ${modes[r.mode]}</b><strong id=clock>${clock(r.limit ? r.limit - elapsed() : elapsed())}</strong>${B("Pausar", "go(3,d)", "pause")}</div><br>Questão ${r.pos + 1} de ${r.items.length} · ${v}%${bar(v)}<h2>${esc(q.text)}</h2>${q.pic ? `<img src="/f/${esc(q.pic)}">` : ""}${a.order.map((k, j) => B(letters[j] + "    " + q.opts[k], `pick(${j})`, "", "option " + (show && k == q.key ? "good" : k == (a.answer ?? a.pick) ? (show ? "bad" : "on") : ""))).join("")}${show ? box((q.key == a.answer ? "Acertou!" : "Resposta incorreta.") + " " + esc(q.comment)) : a.answer != null ? "Resposta confirmada" : P("Confirmar resposta", "answer()")}<br><br>${row(B("Anterior", "move(-1)") + B("Pular", "skip()") + B("Próxima", "move(1)") + B("Finalizar", "finish()"))}`)}${row(
+    (live
+      ? B(live.fav ? "Desfavoritar" : "Favoritar", "flag(false)", "star") +
+        B("Reportar erro", "flag(true)", "flag")
+      : "") +
+      sel(
+        "jump",
+        r.items.map((x, i) => i + 1 + (x.answer != null ? " ✓" : "")),
+        r.pos,
+        "X.run.pos=+this.value;save();quiz()",
+      ),
+  )}</div>`;
+  icons();
+}
+function flag(report) {
+  let q = X.run.items[X.run.pos].q,
+    x = X.q.find((a) => a.id == q.id);
+  if (report)
+    x.report =
+      prompt("Descreva o erro para revisão no banco de questões.") || x.report;
+  else x.fav = !x.fav;
+  save();
+  quiz();
+}
+function move(n) {
+  let r = X.run;
+  r.pos = Math.max(0, Math.min(r.items.length - 1, r.pos + n));
+  save();
+  quiz();
+}
+function skip() {
+  let r = X.run;
+  r.pos = (r.pos + 1) % r.items.length;
+  save();
+  quiz();
+}
+function pick(j) {
+  let a = X.run.items[X.run.pos];
+  if (a.answer == null) {
+    a.pick = a.order[j];
+    save();
+    quiz();
+  }
+}
+function answer() {
+  let a = X.run.items[X.run.pos];
+  if (a.pick == null) return msg("Escolha uma resposta.");
+  a.answer = a.pick;
+  save();
+  quiz();
+}
+document.onkeydown = (e) => {
+  if (timer && !e.ctrlKey && !e.metaKey && /^[abcd]$/i.test(e.key))
+    pick(letters.indexOf(e.key.toUpperCase()));
+};
+function finish(auto = false) {
+  if (
+    !auto &&
+    !confirm("Encerrar agora? Questões sem confirmação ficarão em branco.")
+  )
+    return;
+  pause();
+  let r = X.run;
+  r.date = Date.now();
+  X.history.push(r);
+  X.run = null;
+  save();
+  result(X.history.length - 1);
+}
+function summary(items) {
+  let total = items.filter((a) => a.answer != null).length,
+    ok = items.filter((a) => a.answer === a.q.key).length;
+  return { total, ok, bad: total - ok, v: pct(ok, total) };
+}
+function result(i) {
+  let r = X.history[i],
+    { total, ok, bad, v } = summary(r.items);
+  A.innerHTML =
+    `<h1>Resultado do quiz</h1>${box(`<h2>${v}% de aproveitamento · Nota ${((10 * ok) / r.items.length).toFixed(1).replace(".", ",")}</h2>${total ? `<div class=bar style="background:#e86173;--c:#0caa80"><i style="width:${v}%"></i></div>` : ""}${total} respondidas · ${ok} acertos · ${bad} erros · ${r.items.length - total} em branco · ${clock(r.time)}`)}${row(B("Refazer quiz", `redo(${i},false)`) + (bad ? B("Refazer somente os erros", `redo(${i},true)`) : "") + P("Novo quiz", "go(3,d)") + B("Voltar à disciplina", `go(12,${r.items[0].q.d})`) + B("Salvar PDF", "window.print()"))}<br><h2>Gabarito e revisão</h2>` +
+    r.items
+      .map(({ q, order, answer }, j) =>
+        box(
+          `<b>${j + 1}. ${esc(q.text)}</b>` +
+            order
+              .map(
+                (k, l) =>
+                  `<div class="${k == q.key ? "good" : k == answer ? "bad" : ""}">${letters[l]}) ${esc(q.opts[k])} ${k == answer ? "· Sua resposta" : ""} ${k == q.key ? "· Gabarito" : ""}</div>`,
+              )
+              .join("") +
+            esc(q.comment),
+        ),
+      )
+      .join("");
+  icons();
+  scrollTo(0, 0);
+}
+function redo(i, wrong) {
+  let r = X.history[i];
+  if (!X.run || confirm("Substituir quiz pausado?"))
+    begin(
+      r.items
+        .filter((a) => !wrong || (a.answer != null && a.answer != a.q.key))
+        .map((a) => a.q),
+      r.mode,
+      r.limit,
+      r.shuffle,
+    );
+}
+
+function stats() {
+  let a = answers().filter(scope),
+    ok = a.filter((x) => x.ok).length,
+    h = X.history
+      .map((r, i) => ({ ...r, i, subset: r.items.filter((x) => scope(x.q)) }))
+      .filter((r) => r.subset.length),
+    days = new Set(a.map((x) => day(x.date))),
+    streak = 0,
+    t = new Date();
+  if (!days.has(day(t))) t.setDate(t.getDate() - 1);
+  while (days.has(day(t))) {
+    streak++;
+    t.setDate(t.getDate() - 1);
+  }
+  function chart(title, fn, list = a, errors = false) {
+    let m = new Map();
+    for (let x of list) {
+      let k = fn(x);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(x);
+    }
+    return box(
+      "<h3>" +
+        title +
+        "</h3>" +
+        ([...m]
+          .sort((a, b) => (errors ? b[1].length - a[1].length : 0))
+          .slice(0, errors ? 10 : undefined)
+          .map(([k, v]) => {
+            let n = v.filter((x) => x.ok).length,
+              p = pct(n, v.length);
+            return `<details><summary>${esc(k)} · ${errors ? v.length + " erros" : p + "% (" + n + "/" + v.length + ")"}</summary>${v
+              .slice(-10)
+              .map(
+                (x) =>
+                  `<p>${day(x.date)} · ${x.ok ? "Acerto" : "Erro"} · ${esc(x.text)}</p>`,
+              )
+              .join(
+                "",
+              )}</details>${bar(errors ? pct(v.length, list.length) : p)}`;
+          })
+          .join("") || "Sem registros."),
+    );
+  }
+  let errors = a.filter((x) => !x.ok);
+  A.innerHTML +=
+    filterD() +
+    box(
+      `<h2>${pct(ok, a.length)}% de aproveitamento</h2>${X.q.filter(scope).length} cadastradas · ${a.length} respondidas · ${ok} acertos · ${a.length - ok} erros<p>${streak} dias em sequência · Tempo em quizzes com esta seleção (min:seg) ${clock(h.reduce((n, r) => n + r.time, 0))}</p>Meta de hoje · ${a.filter((x) => day(x.date) == day(Date.now())).length} / ${X.goal}`,
+    ) +
+    chart("Por disciplina", (x) => names()[x.d]) +
+    chart("Por assunto", (x) => x.topic) +
+    chart("Evolução semanal", (x) => {
+      let t = new Date(x.date);
+      t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+      return "Semana de " + day(t);
+    }) +
+    chart("Evolução mensal", (x) => day(x.date).slice(0, 7)) +
+    chart("Questões mais erradas", (x) => x.text, errors, true) +
+    chart("Assuntos para revisar", (x) => x.topic, errors, true) +
+    box(
+      "<h3>Histórico de quizzes</h3>" +
+        h
+          .reverse()
+          .map((r) =>
+            B(
+              new Date(r.date).toLocaleString("pt-BR") +
+                " · " +
+                modes[r.mode] +
+                " · " +
+                summary(r.subset).v +
+                "%",
+              `result(${r.i})`,
+            ),
+          )
+          .join(""),
+    );
+}
+function settings() {
+  A.innerHTML +=
+    box(
+      F("goal", "Meta diária de questões", X.goal, "number") +
+        row(
+          P(
+            "Salvar",
+            `if(+val('goal')>0){X.goal=Math.ceil(+val('goal'));save();msg('Meta salva.')}`,
+          ) + B("Alternar tema", "toggle()", "moon"),
+        ),
+    ) +
+    box(
+      `<h2>Backup completo</h2><a href="/backup">Baixar backup ZIP</a><p>Guarde uma cópia antes de restaurar. A restauração substitui os dados atuais.</p><input type=file id=zip accept=".zip">` +
+        B("Restaurar backup", "restore()"),
+    );
+}
+async function restore() {
+  let f = $("#zip").files[0];
+  if (f && confirm("Substituir os dados atuais?"))
+    try {
+      X = await api("restore", form(f));
+      await save();
+      go(0);
+    } catch (e) {
+      msg(e.message);
+    }
+}
+boot();

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 210">
+<ellipse cx="198" cy="174" rx="158" ry="16" fill="#c8d2fa"/>
+<circle cx="194" cy="107" r="96" fill="#d5dfff"/>
+<g transform="translate(285 82)"><path fill="#289c92" d="M17 59Q-35 1 13 29Q13 -57 31 26Q84 -26 35 60"/><path fill="#fff" d="M0 52H52L45 92H7Z"/><path fill="#bacbf6" d="M32 52H52L45 92H26Z"/></g>
+<defs><g id="b"><rect width="176" height="35" rx="8" fill="currentColor"/><path fill="#fffdf5" d="M60 5H175Q168 18 175 30H60Z"/><path stroke="#d4d5df" d="M80 15H171M114 22H171"/><path stroke="#fff" stroke-width="3" opacity=".6" d="M13 3V32M20 3V32"/></g></defs>
+<use href="#b" x="84" y="140" color="#3749b7"/><use href="#b" x="69" y="105" color="#879bff"/><use href="#b" transform="translate(82 63) rotate(3)" color="#fb9a5b"/>
+<path fill="#485fe2" d="M130 80L107 27Q145 18 180 48Q205 15 249 15L226 76L182 91Z"/>
+<path fill="white" d="M181 84Q152 60 124 66L111 15Q156 15 180 42Q206 7 242 9L220 63Q199 63 181 84"/>
+<path fill="#b5c7ff" d="M180 42L181 84Q205 56 220 63L242 9Q216 54 185 57Z"/>
+<path fill="#ff9652" d="M204 121h16v20l-8-5-8 5"/>
+<g fill="#6076ed"><path id="s" d="M59 30q1 15 14 16-13 1-14 16-2-15-14-16 13-1 14-16"/><use href="#s" x="217" y="-11"/><circle cx="34" cy="106" r="4"/><circle cx="344" cy="57" r="4"/></g></svg>

@@ -1,0 +1,45 @@
+# Estúdio de Estudos
+
+Aplicação pessoal em português com um único espaço protegido por senha. Inicia vazia. Os dados do site anterior no navegador não são importados automaticamente. Preserve o navegador e os backups antigos.
+
+## Início rápido com Docker
+
+Na pasta Estudio, execute os comandos abaixo. Na primeira execução, copie a senha gerada no terminal e guarde-a em local seguro. A senha só é exibida na criação do banco.
+
+```sh
+docker build -t estudio .
+docker run --name meus-estudos -p 127.0.0.1:3000:3000 -v estudos:/dados estudio
+```
+
+Abra http://127.0.0.1:3000 e entre com a senha. Para voltar após encerrar o contêiner, use `docker start meus-estudos`. Preserve o volume estudos.
+
+## Execução sem Docker
+
+Instale Python 3.12 e Tesseract OCR 5 (com tesseract no PATH). O modelo de português está incluído. Em ambiente virtual, execute
+
+```sh
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Abra o mesmo endereço acima. No Windows, pode usar py no lugar de python. Os dados ficam na pasta dados. A variável de ambiente SENHA permite definir uma senha forte antes do primeiro início. Depois, vale a senha registrada no SQLite.
+
+## Uso
+
+- Personalize o painel pelo lápis de cada cartão. Acesse Materiais e crie pastas na disciplina. Selecione a pasta superior para criar uma subpasta. Arquivos removidos podem ser recuperados na Lixeira.
+- Em Importar Questões, escolha a disciplina. Preencha a planilha modelo ou use blocos numerados com quatro alternativas A) até D), uma por linha, seguidas de RESPOSTA: B e, opcionalmente, COMENTÁRIO: texto. Também é possível terminar com GABARITO em linha própria e pares como 1-B e 2-C abaixo. Confira a prévia. Abra um item para editar e revalide. Copie o texto original antes de sair da tela se houver pendências.
+- O reconhecimento de PDFs e a ordem de leitura podem falhar em digitalizações, tabelas e documentos em colunas. Confira enunciados e respostas. A importação de documentos extrai texto. Imagens podem ser anexadas individualmente.
+- Confirme cada resposta. Apenas quizzes finalizados entram nas estatísticas. O aproveitamento considera respostas confirmadas. A nota inclui questões em branco no denominador. Os relatórios por disciplina incluem a duração integral de sessões mistas. Para exportar um resultado, clique em Salvar PDF e selecione a opção de PDF na janela de impressão.
+- Antes de mudar de dispositivo, pause o quiz e recarregue a página no próximo dispositivo. Evite alterações simultâneas. O servidor rejeita gravações com versão desatualizada.
+
+## Hospedagem e segurança
+
+Para acesso remoto use a mesma instância com disco persistente, proxy reverso com HTTPS, limitação de tentativas de login e variável HTTPS=1. Defina HOST e PORT conforme a hospedagem. Não exponha a porta HTTP diretamente à internet. O servidor mantém o estado em SQLite e arquivos privados em disco. Cada salvamento envia o estado completo, sem os binários. Históricos longos podem tornar a sincronização lenta. Validação de tipo e assinatura não substitui antivírus.
+
+Faça backups pelo menu Configurações e proteja os arquivos ZIP, que contêm material privado sem criptografia. Restaure somente backups próprios. O limite de requisição é 256 MiB e o limite de descompactação é 512 MiB. Para grandes coleções, faça também cópias periódicas de todo o diretório de dados com o servidor parado. Para recuperar a instalação completa, restaure essa pasta com o servidor desligado, preservando antes a pasta atual.
+
+## Testes
+
+Execute `python testes.py`. Para o teste da interface, instale `python -m pip install playwright`, execute `python -m playwright install chromium` e depois `python teste_navegador.py`. Ambos usam bases temporárias.
+
+Ícones Lucide e modelo OCR por.traineddata do projeto tessdata_fast. Licenças incluídas.

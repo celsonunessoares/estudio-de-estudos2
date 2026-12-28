@@ -1,0 +1,434 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  --bg: #f6f8fc;
+  --paper: white;
+  --fg: #192540;
+  --sub: #63708a;
+  --line: #e3e8f1;
+  --soft: #edf1ff;
+  --blue: #465de5;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    15px/1.55 Inter,
+    system-ui,
+    sans-serif;
+}
+body.dark {
+  --bg: #101624;
+  --paper: #192238;
+  --fg: #f0f4ff;
+  --sub: #acbad3;
+  --line: #32405b;
+  --soft: #27355b;
+  --blue: #94a8ff;
+  color-scheme: dark;
+}
+button,
+a,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 10px 14px;
+  max-width: 100%;
+}
+button,
+a {
+  cursor: pointer;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  transition: 0.18s;
+}
+button:hover,
+a:hover,
+.on {
+  background: var(--soft);
+  color: var(--blue);
+}
+.primary {
+  background: #465de5;
+  color: white;
+  border-color: transparent;
+}
+.primary:hover {
+  background: #3144bf;
+  color: white;
+}
+.plain,
+aside button {
+  border: 0;
+  background: none;
+  padding: 8px;
+  color: var(--sub);
+}
+svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  stroke-width: 1.8;
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 238px;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  padding: 20px 16px;
+  overflow: auto;
+  z-index: 3;
+}
+aside button {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  padding: 12px 15px;
+  gap: 14px;
+  margin: 3px 0;
+}
+aside small {
+  display: block;
+  letter-spacing: 1.6px;
+  font-size: 10px;
+  font-weight: 700;
+  margin: 26px 16px 10px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  letter-spacing: -0.9px;
+  margin: 0 9px 32px;
+}
+.brand svg {
+  background: #465de5;
+  border-radius: 12px;
+  color: white;
+  padding: 7px;
+  width: 39px;
+  height: 39px;
+}
+.brand span {
+  color: var(--blue);
+}
+main {
+  margin-left: 238px;
+}
+.hide aside {
+  display: none;
+}
+.hide main {
+  margin: 0;
+}
+header,
+.row,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header,
+.line {
+  justify-content: space-between;
+}
+header {
+  height: 76px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 0 3.4%;
+}
+article {
+  width: 93%;
+  max-width: 1440px;
+  margin: 28px auto 80px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 12px;
+}
+h1 {
+  letter-spacing: -1.25px;
+  font-size: 30px;
+}
+h2 {
+  letter-spacing: -0.65px;
+  font-size: 22px;
+}
+small,
+p,
+.muted {
+  color: var(--sub);
+}
+.hero {
+  background: #e6ebff url(/static/books.svg) right 4% center/auto 100% no-repeat;
+  color: #192856;
+  border-radius: 21px;
+  padding: 28px 32px;
+  margin-bottom: 26px;
+}
+.hero p {
+  color: #516085;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  margin-bottom: 3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  margin-top: 14px;
+}
+.box,
+dialog {
+  background: var(--paper);
+  color: inherit;
+  padding: 21px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 3px 9px #182a5006;
+  overflow-wrap: anywhere;
+}
+.box {
+  margin: 12px 0;
+}
+.grid .box {
+  margin: 0;
+  transition: 0.2s;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 16px #1a2b5310;
+  cursor: pointer;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c) 13%, var(--paper));
+  color: var(--c);
+  width: 47px;
+  height: 47px;
+  border-radius: 14px;
+}
+.badge svg {
+  width: 25px;
+  height: 25px;
+}
+.card h3 {
+  font-size: 18px;
+  margin: 13px 0 9px;
+}
+.card .muted,
+.card .line {
+  font-size: 13px;
+}
+.muted svg {
+  width: 16px;
+}
+.bar {
+  height: 7px;
+  border-radius: 8px;
+  background: var(--line);
+  margin: 8px 0 17px;
+  overflow: hidden;
+}
+.bar i {
+  background: var(--c, var(--blue));
+  height: 100%;
+  display: block;
+  border-radius: 8px;
+}
+.enter {
+  width: 100%;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 9%, var(--paper));
+  border: none;
+}
+.enter:hover {
+  color: white;
+  background: var(--c);
+}
+dialog {
+  width: min(620px, 95%);
+  max-height: 90vh;
+}
+dialog::backdrop {
+  background: #0d183963;
+}
+input:not([type="checkbox"]),
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin: 5px 0 13px;
+}
+input[type="color"] {
+  height: 48px;
+}
+textarea {
+  min-height: 110px;
+}
+label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.row select,
+.row input {
+  width: auto;
+  flex: 1;
+  min-width: 130px;
+  margin: 0;
+}
+output {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #202d49;
+  color: white;
+  padding: 15px;
+  border-radius: 12px;
+  z-index: 8;
+}
+.drop {
+  border: 2px dashed var(--blue);
+  padding: 30px;
+  background: var(--soft);
+  text-align: center;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.option {
+  justify-content: start;
+  text-align: left;
+  width: 100%;
+  padding: 17px;
+  margin-bottom: 10px;
+  font-size: 16px;
+  white-space: pre-wrap;
+}
+.good {
+  background: #d4f7e6 !important;
+  color: #086244 !important;
+}
+.bad {
+  background: #ffe3e3 !important;
+  color: #a21d37 !important;
+}
+img,
+iframe {
+  max-width: 100%;
+  max-height: 55vh;
+}
+iframe {
+  width: 100%;
+  height: 52vh;
+}
+summary {
+  cursor: pointer;
+  padding: 9px;
+}
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+progress {
+  width: 100%;
+}
+.quiz {
+  max-width: 820px;
+  margin: auto;
+}
+.login {
+  max-width: 420px;
+  margin: 14vh auto;
+}
+.login .brand {
+  margin-left: 0;
+}
+@media (max-width: 1160px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero {
+    background-size: 32% auto;
+  }
+}
+@media (max-width: 930px) {
+  main {
+    margin: 0;
+  }
+  aside {
+    box-shadow: 0 0 0 100vw #111a3855;
+  }
+  .hero {
+    padding: 24px;
+  }
+}
+@media (max-width: 690px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    background-image: none;
+    padding: 19px;
+  }
+  .date {
+    display: none;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  header {
+    height: 62px;
+  }
+  .box {
+    padding: 16px;
+  }
+  article {
+    margin-top: 16px;
+  }
+  .hero button {
+    padding: 10px;
+  }
+  .row {
+    gap: 7px;
+  }
+}
+@media print {
+  aside,
+  header,
+  button,
+  a,
+  output {
+    display: none !important;
+  }
+  main {
+    margin: 0;
+  }
+  .box {
+    break-inside: avoid;
+  }
+  body.dark {
+    --paper: white;
+    --fg: black;
+    --bg: white;
+    --sub: black;
+  }
+}
