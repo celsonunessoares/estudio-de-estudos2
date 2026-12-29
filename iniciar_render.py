@@ -15,6 +15,15 @@ if __name__ == "__main__":
         except ClientError as exc:
             if exc.response["Error"]["Code"] in ("404", "NoSuchKey"):
                 return False
+            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 400:
+                try:
+                    storage.s3.list_objects_v2(Bucket=storage.BUCKET, Prefix=chave, MaxKeys=1)
+                except ClientError as detail:
+                    code = detail.response.get("Error", {}).get("Code", "")
+                    allowed = {"InvalidAccessKeyId", "SignatureDoesNotMatch", "NoSuchBucket", "AccessDenied", "InvalidBucketName", "InvalidArgument", "InvalidRequest", "AuthorizationHeaderMalformed", "RequestTimeTooSkewed", "InvalidToken", "ExpiredToken"}
+                    print("Diagnóstico R2 (ListObjectsV2):", code if code in allowed else "erro sem código reconhecido", flush=True)
+                else:
+                    print("Diagnóstico R2: listagem permitida, HeadObject falhou. Inicialização interrompida.", flush=True)
             raise
         return True
 
