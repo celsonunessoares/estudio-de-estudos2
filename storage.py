@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BUCKET = os.getenv("R2_BUCKET_NAME", "").strip()
-ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip()
+ENDPOINT_URL = "https://3a6d61117ebd4f396c95cd46c3f12bd9.r2.cloudflarestorage.com"
 ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
 SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
 
