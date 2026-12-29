@@ -1,22 +1,28 @@
 from flask import Flask, request, session, abort, send_file, jsonify
 from pathlib import Path
-import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re
+import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re, mimetypes
 from werkzeug.security import generate_password_hash, check_password_hash
 import openpyxl, docx, pymupdf
+import storage
 
 os.chdir(Path(__file__).parent)
 app = Flask(__name__)
 base = Path(os.getenv("DATA", "dados")).resolve()
 base.mkdir(exist_ok=True)
+db_path = base / "estudio.db"
+
+# Restaura o banco do Cloudflare R2 se o container tiver reiniciado
+storage.restaurar_db_do_r2(db_path)
+
 app.config.update(
     MAX_CONTENT_LENGTH=256 * 1024**2,
-    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS") == "1",
 )
 
 
 def db():
-    return sqlite3.connect(base / "estudio.db", timeout=20)
+    return sqlite3.connect(db_path, timeout=20)
 
 
 with db() as c:
@@ -90,6 +96,8 @@ def state():
                 (json.dumps(x["data"], ensure_ascii=False), x["rev"]),
             ).rowcount:
                 abort(409)
+            c.commit()
+            storage.salvar_db_no_r2(db_path)
             return jsonify(x["rev"] + 1)
         rev, data = c.execute("select rev,state from studio").fetchone()
         return jsonify(rev=rev, data=json.loads(data))
@@ -120,18 +128,26 @@ def valid(b, e):
         abort(400)
 
 
-def filekey(k):
-    if not re.fullmatch("[a-f0-9]{32}\\.[a-z]+", k):
+def check_key(k):
+    if not re.fullmatch(r"[a-f0-9]{32}\.[a-z]+", k):
         abort(400)
-    return base / k
+    return k
 
 
 @app.get("/f/<k>")
 def view(k):
-    r = send_file(
-        filekey(k),
-        as_attachment=k.split(".")[-1] not in "pdf jpg jpeg png txt webp".split(),
-    )
+    k = check_key(k)
+    ext = k.split(".")[-1]
+    as_att = ext not in "pdf jpg jpeg png txt webp".split()
+    mime = mimetypes.guess_type(k)[0] or "application/octet-stream"
+    if storage.r2_ativo():
+        try:
+            b = storage.baixar_bytes(k)
+        except Exception:
+            abort(404)
+        r = send_file(io.BytesIO(b), mimetype=mime, download_name=k, as_attachment=as_att)
+    else:
+        r = send_file(base / k, as_attachment=as_att)
     r.headers["Content-Security-Policy"] = "script-src 'none'; object-src 'self'"
     return r
 
@@ -143,7 +159,11 @@ def upload():
     valid(f.read(8192), e)
     f.seek(0)
     k = secrets.token_hex(16) + "." + e
-    f.save(base / k)
+    if storage.r2_ativo():
+        mime = mimetypes.guess_type(k)[0] or "application/octet-stream"
+        storage.enviar_arquivo(f.stream, k, content_type=mime)
+    else:
+        f.save(base / k)
     return jsonify(k)
 
 
@@ -161,9 +181,14 @@ def backup():
     out = tempfile.SpooledTemporaryFile(2**22)
     with zipfile.ZipFile(out, "w") as z:
         z.writestr("dados.json", data)
-        for p in base.glob("*.*"):
-            if re.fullmatch("[a-f0-9]{32}\\.[a-z]+", p.name):
-                z.write(p, p.name)
+        if storage.r2_ativo():
+            for name in storage.listar_chaves_r2():
+                if re.fullmatch(r"[a-f0-9]{32}\.[a-z]+", name):
+                    z.writestr(name, storage.baixar_bytes(name))
+        else:
+            for p in base.glob("*.*"):
+                if re.fullmatch(r"[a-f0-9]{32}\.[a-z]+", p.name):
+                    z.write(p, p.name)
     out.seek(0)
     return send_file(out, download_name="estudio.zip", as_attachment=True)
 
@@ -179,11 +204,17 @@ def restore():
     for k in z.namelist():
         if k == "dados.json":
             continue
-        p = filekey(k)
+        check_key(k)
         b = z.read(k)
         valid(b[:8192], k.split(".")[-1])
-        if not p.exists():
-            p.write_bytes(b)
+        if storage.r2_ativo():
+            if not storage.existe_no_r2(k):
+                mime = mimetypes.guess_type(k)[0] or "application/octet-stream"
+                storage.enviar_arquivo(b, k, content_type=mime)
+        else:
+            p = base / k
+            if not p.exists():
+                p.write_bytes(b)
     return jsonify(x)
 
 
@@ -271,6 +302,8 @@ def extract():
 
 
 if __name__ == "__main__":
+    # No Hugging Face Spaces (onde SPACE_ID está definido), roda na porta 7860
+    port = int(os.getenv("PORT", "7860" if os.getenv("SPACE_ID") else "3000"))
+    host = "0.0.0.0" if os.getenv("SPACE_ID") else os.getenv("HOST", "127.0.0.1")
     from waitress import serve
-
-    serve(app, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "3000")))
+    serve(app, host=host, port=port)

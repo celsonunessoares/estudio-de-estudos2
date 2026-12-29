@@ -36,6 +36,8 @@ Abra o mesmo endereço acima. No Windows, pode usar py no lugar de python. Os da
 
 Para acesso remoto use a mesma instância com disco persistente, proxy reverso com HTTPS, limitação de tentativas de login e variável HTTPS=1. Defina HOST e PORT conforme a hospedagem. Não exponha a porta HTTP diretamente à internet. O servidor mantém o estado em SQLite e arquivos privados em disco. Cada salvamento envia o estado completo, sem os binários. Históricos longos podem tornar a sincronização lenta. Validação de tipo e assinatura não substitui antivírus.
 
+Se usar Cloudflare R2 para armazenamento, configure `R2_BUCKET_NAME`, `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY` no ambiente da hospedagem. O endpoint deve ser `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, com o Account ID da conta Cloudflare; mantenha as chaves de acesso como secrets. Se não usar R2, deixe as quatro variáveis sem configurar.
+
 Faça backups pelo menu Configurações e proteja os arquivos ZIP, que contêm material privado sem criptografia. Restaure somente backups próprios. O limite de requisição é 256 MiB e o limite de descompactação é 512 MiB. Para grandes coleções, faça também cópias periódicas de todo o diretório de dados com o servidor parado. Para recuperar a instalação completa, restaure essa pasta com o servidor desligado, preservando antes a pasta atual.
 
 ## Testes

@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOST=0.0.0.0 PORT=10000 HTTPS=1 OMP_THREAD_LIMIT=1
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt "PyMuPDF<2"
+COPY app.py storage.py iniciar_render.py ./
+COPY static/ ./static/
+RUN chmod -R a+rX /app && cp "$(find /usr/share/tesseract-ocr -name por.traineddata -print -quit)" . && tesseract --tessdata-dir . --list-langs | grep -qx por && mkdir dados && chown 10001 dados
+USER 10001
+CMD ["python", "iniciar_render.py"]
