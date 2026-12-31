@@ -1,19 +1,42 @@
 <!doctype html>
 <html lang="pt-BR">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><title>Estúdio de Estudos</title
-  ><link rel="stylesheet" href="/static/style.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Estúdio de Estudos — questões, materiais e revisão</title>
+    <meta name="description" content="Estude com questões comentadas, materiais do professor, quiz, revisão de erros, meta diária e ranking de acertos." />
+    <meta name="theme-color" content="#465de5" />
+    <meta property="og:title" content="Estúdio de Estudos" />
+    <meta property="og:description" content="Questões, materiais, quiz, revisão de erros e ranking em um só lugar." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/static/icon.svg" />
+    <link rel="manifest" href="/static/manifest.webmanifest" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
   <body>
     <aside></aside>
     <main>
       <header></header>
-      <article></article>
+      <article>
+        <div class="splash">
+          <img src="/static/icon.svg" alt="" width="72" height="72" />
+          <b>Estúdio<span>.</span></b>
+          <small>Carregando seu espaço de estudos…</small>
+        </div>
+      </article>
+      <footer>
+        <span>Estúdio de Estudos</span>
+        <span>Questões · Materiais · Quiz · Revisão · Ranking</span>
+      </footer>
     </main>
     <dialog></dialog>
     <output hidden></output>
     <script src="/static/icons.js"></script>
     <script src="/static/app.js"></script>
+    <script>
+      if ("serviceWorker" in navigator)
+        navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+    </script>
   </body>
 </html>

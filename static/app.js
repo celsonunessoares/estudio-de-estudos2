@@ -150,7 +150,16 @@ function authScreen(mode = "login") {
   document.body.classList.add("hide");
   let login = mode == "login";
   A.innerHTML =
-    `<form class="box login">${brand}<h2>Seu espaço de estudos</h2>` +
+    `<section class=landing><div class=pitch>${brand}` +
+    `<h1>Estude com questões, materiais e revisão em um só lugar.</h1>` +
+    `<p>Banco de questões comentadas, materiais do professor, quiz com gabarito, revisão dos erros, meta diária e ranking de acertos — no celular, tablet ou computador.</p>` +
+    `<ul class=features>` +
+    `<li>${I("library-big")} Questões por disciplina e assunto, com comentário</li>` +
+    `<li>${I("rotate-ccw")} Revisão focada nos seus erros</li>` +
+    `<li>${I("target")} Meta de hoje de 0 a 30 questões</li>` +
+    `<li>${I("trophy")} Ranking de acertos entre os usuários</li></ul>` +
+    `<p class=muted>O acesso é liberado pelo administrador após o cadastro.</p></div>` +
+    `<form class="box login"><h2>${login ? "Entrar" : "Solicitar acesso"}</h2>` +
     `<div class=row>${B("Entrar", "authScreen('login')", "", login ? "on" : "")}${B("Solicitar acesso", "authScreen('register')", "", login ? "" : "on")}</div><br>` +
     (login
       ? F("email", "E-mail", "", "email", 'placeholder="Administrador: deixe em branco" autocomplete="username"') +
@@ -161,7 +170,7 @@ function authScreen(mode = "login") {
         F("phone", "Telefone (com DDD)", "", "tel", 'required autocomplete="tel" placeholder="(86) 99999-9999"') +
         F("pw", "Crie uma senha", "", "password", 'required minlength=6 autocomplete="new-password"') +
         `<button class=primary>Solicitar acesso</button><p class=muted>Seu cadastro fica pendente até o administrador liberar. Depois é só entrar com seu e-mail e senha.</p>`) +
-    `</form>`;
+    `</form></section>`;
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
