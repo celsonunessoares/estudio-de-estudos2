@@ -1,6 +1,6 @@
 from flask import Flask, request, session, abort, send_file, jsonify
 from pathlib import Path
-import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re, mimetypes, unicodedata
+import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re, mimetypes, unicodedata, urllib.request, urllib.error
 from werkzeug.security import generate_password_hash, check_password_hash
 import openpyxl, docx, pymupdf
 import storage
@@ -690,6 +690,72 @@ def json_rows(data):
         )
     return disciplina, rows
 
+
+
+@app.post("/admin/ai-questions")
+def ai_questions():
+    """Gera questões com a API do Gemini; caem na prévia pra revisão."""
+    require_admin()
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        return (
+            jsonify(
+                erro="Chave do Gemini não configurada. No Render, adicione a variável GEMINI_API_KEY com sua chave do AI Studio."
+            ),
+            400,
+        )
+    data = request.json or {}
+    disciplina = str(data.get("disciplina") or "").strip()[:120]
+    assunto = str(data.get("assunto") or "").strip()[:200]
+    dificuldade = str(data.get("dificuldade") or "Média").strip()[:30]
+    try:
+        quantidade = max(1, min(30, int(data.get("quantidade") or 10)))
+    except (TypeError, ValueError):
+        quantidade = 10
+    if not disciplina:
+        return jsonify(erro="Escolha a disciplina."), 400
+    prompt = (
+        f"Crie {quantidade} questões de múltipla escolha em português brasileiro "
+        f"para estudantes de Direito, disciplina {disciplina}"
+        + (f", assunto {assunto}" if assunto else "")
+        + f", dificuldade {dificuldade}. Cada questão com enunciado claro, "
+        "5 alternativas (A-E) plausíveis, apenas uma correta, e comentário "
+        "explicando por que a correta está certa e as demais estão erradas, "
+        "citando o fundamento legal quando houver. Responda somente JSON no "
+        'formato {"questoes":[{"enunciado":"...","alternativas":["...","...","...","...","..."],'
+        '"correta":"A","comentario":"...","assunto":"...","dificuldade":"Média"}]}.'
+    )
+    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+    ).encode()
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=body,
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            payload = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")[:300]
+        if e.code == 429:
+            return jsonify(erro="Limite gratuito do Gemini atingido por hoje. Tente amanhã ou gere menos questões."), 429
+        if e.code in (400, 401, 403):
+            return jsonify(erro="O Gemini recusou a chave ou o pedido. Confira a GEMINI_API_KEY no Render."), 400
+        return jsonify(erro=f"Erro do Gemini ({e.code}): {detail}"), 502
+    except Exception:
+        return jsonify(erro="Não consegui falar com o Gemini agora. Tente de novo."), 502
+    try:
+        text = payload["candidates"][0]["content"]["parts"][0]["text"]
+        disciplina_out, rows = json_rows(json.loads(text))
+    except Exception:
+        return jsonify(erro="A IA respondeu num formato inesperado. Tente gerar de novo."), 502
+    return jsonify(disciplina=disciplina_out or disciplina, questoes=rows)
 
 @app.get("/modelo")
 def model():

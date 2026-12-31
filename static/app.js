@@ -713,7 +713,16 @@ function imports() {
         `<br><a href="/modelo">Baixar modelo de importação</a> · <a href="/modelo.json">Baixar modelo JSON</a><p>XLSX, CSV, DOCX, TXT, PDF ou JSON — ou cole o JSON na caixa abaixo</p><label><input id=ocr type=checkbox> Forçar OCR em PDF</label><input id=source type=file accept=".xlsx,.csv,.docx,.txt,.pdf,.json" onchange="extractFile(this)"><p id=status></p>` +
         T("raw", "Importar questões em massa") +
         P("Conferir questões", "conferir()"),
-    ) + "<section></section>";
+    ) +
+    box(
+      `<h3>${I("sparkles")} Gerar questões com IA</h3><p class=muted>Usa a disciplina e o assunto padrão acima. As questões caem na prévia pra você revisar gabarito e comentário antes de importar.</p>` +
+        row(
+          sel("aiQty", ["5 questões", "10 questões", "20 questões", "30 questões"], 1) +
+            sel("aiLevel", levels, 1) +
+            P("Gerar com IA", "aiQuestions()", "sparkles"),
+        ),
+    ) +
+    "<section></section>";
   $("#raw").placeholder =
     "1. Enunciado\nA) ...\nB) ...\nC) ...\nD) ...\nE) ... (opcional)\nRESPOSTA: B\nCOMENTÁRIO: ...";
   $("#raw").style.height = "230px";
@@ -1746,6 +1755,24 @@ function profilePage() {
         "</div>",
     );
   icons();
+}
+
+async function aiQuestions() {
+  $("#status").textContent = "Gerando questões com IA… pode levar alguns segundos.";
+  try {
+    let v = await api("admin/ai-questions", {
+      disciplina: names()[+val("sub")],
+      assunto: val("topic"),
+      quantidade: [5, 10, 20, 30][+val("aiQty")],
+      dificuldade: levels[+val("aiLevel")],
+    });
+    showExtracted(v);
+    $("#status").textContent =
+      "Questões geradas pela IA: revise gabarito e comentário antes de importar.";
+  } catch (e) {
+    $("#status").textContent = e.message;
+    msg(e.message);
+  }
 }
 
 boot();

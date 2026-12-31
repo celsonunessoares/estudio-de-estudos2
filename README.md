@@ -47,3 +47,7 @@ Faça backups pelo menu Configurações e proteja os arquivos ZIP, que contêm m
 Execute `python testes.py`. Para o teste da interface, instale `python -m pip install playwright`, execute `python -m playwright install chromium` e depois `python teste_navegador.py`. Ambos usam bases temporárias.
 
 Ícones Lucide e modelo OCR por.traineddata do projeto tessdata_fast. Licenças incluídas.
+
+## Gerar questões com IA (Gemini)
+
+Na tela Importar Questões, o administrador pode gerar questões com IA (disciplina e assunto da tela, quantidade e dificuldade). As questões caem na prévia de importação para revisão antes de salvar. Para ativar, crie uma chave gratuita em aistudio.google.com/apikey e configure a variável de ambiente `GEMINI_API_KEY` no servidor (no Render: serviço → Environment → Add Environment Variable). Opcionalmente, `GEMINI_MODEL` troca o modelo (padrão `gemini-3.8-flash`). Nunca coloque a chave no código ou no GitHub.
