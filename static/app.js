@@ -321,9 +321,9 @@ async function logout() {
   await api("logout", {});
   location.reload();
 }
-function go(i, s = -1, back = false) {
+function go(i, s = -1, isBack = false) {
   if (!ADMIN() && [5, 11, 14].includes(i)) i = 0;
-  if (!back && (i != page || s != d)) NAV.push([page, d]);
+  if (!isBack && (i != page || s != d)) NAV.push([page, d]);
   if (NAV.length > 30) NAV.shift();
   pause();
   D.open&&D.close();
