@@ -330,11 +330,11 @@ function go(i, s = -1, back = false) {
   page = i;
   d = s;
   if (narrow()) document.body.classList.add("hide");
+  try {
   shell();
   A.innerHTML =
     (d >= 0 && i != 12 ? row(back() + esc(names()[d])) + "<br>" : "") +
     `<h1>${esc(i === 12 ? names()[d] : i === 0 ? "" : menu[i])}</h1>`;
-  try {
   [
     home,
     home,
