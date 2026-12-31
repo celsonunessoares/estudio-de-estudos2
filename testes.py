@@ -1,6 +1,6 @@
 """Testes isolados, sem acesso ao banco pessoal."""
 
-import os, tempfile, io
+import os, tempfile, io, json
 
 temp = tempfile.TemporaryDirectory()
 os.environ.update(DATA=temp.name, SENHA="teste", HTTPS="0")
@@ -34,6 +34,39 @@ out = io.BytesIO()
 wb.save(out)
 assert file("extract", "x.xlsx", out.getvalue())[0][5] == "A"
 assert file("extract", "x.csv", b"Q;A;B;C;D;G\nTeste;a;b;c;d;A")[0][5] == "A"
+banco = {
+    "disciplina": "Teoria do Crime",
+    "questoes": [
+        {
+            "assunto": "Fato típico",
+            "dificuldade": "Média",
+            "enunciado": "Qual elemento não integra o fato típico?",
+            "alternativas": ["Conduta", "Resultado", "Culpabilidade", "Nexo"],
+            "correta": 2,
+            "comentario": "Culpabilidade é elemento do crime.",
+            "fonte": "Aula 01",
+            "tags": ["revisão", "prova"],
+        },
+        {
+            "enunciado": "Legítima defesa exclui a:",
+            "alternativas": {"A": "Tipicidade", "B": "Antijuridicidade", "C": "Culpabilidade", "D": "Punibilidade"},
+            "correta": "B",
+        },
+        {"enunciado": "Incompleta, sem gabarito", "alternativas": ["a", "b"]},
+    ],
+}
+r = file("extract", "questoes.json", json.dumps(banco).encode())
+assert r["disciplina"] == "Teoria do Crime" and len(r["questoes"]) == 3
+assert r["questoes"][0][5] == "C" and r["questoes"][0][7] == "Fato típico"
+assert "Fonte: Aula 01" in r["questoes"][0][6] and "Tags: revisão, prova" in r["questoes"][0][6]
+assert r["questoes"][1][2] == "Antijuridicidade" and r["questoes"][1][5] == "B"
+assert r["questoes"][2][5] == ""  # incompleta vai para a prévia, sem bloquear as demais
+r = file("extract", "lista.json", json.dumps(banco["questoes"][:1]).encode())
+assert r["questoes"][0][5] == "C"
+assert post("extract", {"file": (io.BytesIO(b"{quebrado"), "x.json")}).status_code == 400
+assert post("extract", {"file": (io.BytesIO(b"42"), "x.json")}).status_code == 400
+modelo = json.loads(c.get("/modelo.json").data)
+assert file("extract", "modelo.json", json.dumps(modelo).encode())["questoes"][0][5] == "C"
 a = pymupdf.open()
 p = a.new_page()
 p.insert_text((50, 100), "Teste de leitura 123", fontsize=24)

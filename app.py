@@ -1,6 +1,6 @@
 from flask import Flask, request, session, abort, send_file, jsonify
 from pathlib import Path
-import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re, mimetypes
+import os, sqlite3, json, secrets, io, zipfile, csv, time, subprocess, tempfile, re, mimetypes, unicodedata
 from werkzeug.security import generate_password_hash, check_password_hash
 import openpyxl, docx, pymupdf
 import storage
@@ -104,7 +104,7 @@ def state():
 
 
 types = (
-    "pdf doc docx ppt pptx xls xlsx jpg jpeg png txt zip csv odt ods rtf webp".split()
+    "pdf doc docx ppt pptx xls xlsx jpg jpeg png txt zip csv odt ods rtf webp json".split()
 )
 
 
@@ -119,7 +119,7 @@ def valid(b, e):
     }
     if e not in types:
         abort(400)
-    if e in ("txt", "csv"):
+    if e in ("txt", "csv", "json"):
         if not b or b"\0" in b:
             abort(400)
     elif not b.startswith(
@@ -231,6 +231,105 @@ cols = [
 ]
 
 
+def _norm_key(k):
+    k = unicodedata.normalize("NFKD", str(k).strip().lower())
+    return "".join(c for c in k if not unicodedata.combining(c))
+
+
+def _pick(q, *names):
+    for n in names:
+        if q.get(n) not in (None, ""):
+            return q[n]
+    return ""
+
+
+def _text(v):
+    if v is None:
+        return ""
+    if isinstance(v, (list, tuple)):
+        return ", ".join(str(x).strip() for x in v if str(x).strip())
+    return str(v).strip()
+
+
+def json_rows(data):
+    """Converte o JSON de questões nas 9 colunas da prévia de importação.
+
+    Aceita {"disciplina": ..., "questoes": [...]}, uma lista pura de
+    questões ou uma única questão. Em cada questão: enunciado,
+    alternativas (lista ou objeto A-D), correta (índice 0-3 ou letra
+    A-D), comentario, assunto e dificuldade. fonte e tags, quando
+    presentes, são acrescentados ao comentário, pois a questão salva
+    não tem campos próprios para eles. Questões incompletas viram
+    linhas da prévia para correção, sem bloquear as demais.
+    """
+    disciplina = ""
+    if isinstance(data, dict):
+        q = {_norm_key(k): v for k, v in data.items()}
+        disciplina = _text(_pick(q, "disciplina", "discipline", "materia"))
+        items = _pick(q, "questoes", "questions", "itens", "items")
+        if items == "":
+            items = [data]  # uma única questão
+    elif isinstance(data, list):
+        items = data
+    else:
+        raise ValueError(
+            'JSON inválido: esperado {"questoes": [...]} ou uma lista de questões.'
+        )
+    if not isinstance(items, list):
+        raise ValueError('JSON inválido: "questoes" precisa ser uma lista.')
+    if len(items) > 5000:
+        raise ValueError("JSON com questões demais: o limite é 5000 por importação.")
+    rows = []
+    for item in items:
+        if not isinstance(item, dict):
+            rows.append(
+                ["", "", "", "", "", "", "Item inválido no JSON: esperado um objeto.", "", ""]
+            )
+            continue
+        q = {_norm_key(k): v for k, v in item.items()}
+        alts = _pick(q, "alternativas", "opcoes", "options", "opts")
+        if isinstance(alts, dict):
+            by_letter = {_norm_key(k): v for k, v in alts.items()}
+            opts = [_text(by_letter.get(l)) for l in "abcd"]
+        elif isinstance(alts, list):
+            opts = [_text(a) for a in alts[:4]]
+            opts += [""] * (4 - len(opts))
+        else:
+            opts = [_text(q.get(l)) for l in "abcd"]
+        key = _pick(q, "correta", "gabarito", "resposta", "key", "answer")
+        letter = ""
+        if isinstance(key, bool):
+            letter = ""
+        elif isinstance(key, (int, float)) and float(key).is_integer() and 0 <= key <= 3:
+            letter = "ABCD"[int(key)]
+        elif isinstance(key, str):
+            k = key.strip().upper()
+            if re.fullmatch(r"[A-D]", k):
+                letter = k
+            elif re.fullmatch(r"[0-3]", k):
+                letter = "ABCD"[int(k)]
+            elif k in [o.upper() for o in opts if o]:
+                letter = "ABCD"[[o.upper() for o in opts].index(k)]
+        comment = _text(_pick(q, "comentario", "explicacao", "comment", "explanation"))
+        fonte = _text(_pick(q, "fonte", "source"))
+        tags = _text(_pick(q, "tags", "etiquetas"))
+        if fonte:
+            comment = (comment + "\n" if comment else "") + "Fonte: " + fonte
+        if tags:
+            comment = (comment + "\n" if comment else "") + "Tags: " + tags
+        rows.append(
+            [
+                _text(_pick(q, "enunciado", "questao", "pergunta", "texto", "text", "question")),
+                *opts,
+                letter,
+                comment,
+                _text(_pick(q, "assunto", "topico", "topic", "subject")),
+                _text(_pick(q, "dificuldade", "nivel", "level", "difficulty")),
+            ]
+        )
+    return disciplina, rows
+
+
 @app.get("/modelo")
 def model():
     w = openpyxl.Workbook()
@@ -243,6 +342,35 @@ def model():
     return send_file(buf, download_name="modelo.xlsx", as_attachment=True)
 
 
+@app.get("/modelo.json")
+def model_json():
+    exemplo = {
+        "disciplina": "Teoria do Crime",
+        "questoes": [
+            {
+                "assunto": "Fato típico",
+                "dificuldade": "Média",
+                "enunciado": "Qual elemento NÃO integra o fato típico?",
+                "alternativas": ["Conduta", "Resultado", "Culpabilidade", "Nexo causal"],
+                "correta": 2,
+                "comentario": "A culpabilidade é elemento do crime, não do fato típico.",
+                "fonte": "Aula 01",
+                "tags": ["revisão"],
+            },
+            {
+                "assunto": "Antijuridicidade",
+                "dificuldade": "Fácil",
+                "enunciado": "A legítima defesa exclui a:",
+                "alternativas": ["Tipicidade", "Antijuridicidade", "Culpabilidade", "Punibilidade"],
+                "correta": "B",
+                "comentario": "É causa excludente de antijuridicidade (art. 25 do CP).",
+            },
+        ],
+    }
+    buf = io.BytesIO(json.dumps(exemplo, ensure_ascii=False, indent=2).encode())
+    return send_file(buf, download_name="modelo-questoes.json", as_attachment=True)
+
+
 @app.post("/extract")
 def extract():
     f = request.files["file"]
@@ -251,6 +379,21 @@ def extract():
     valid(b[:8192], e)
     if e in ["xlsx", "docx"]:
         safezip(b)
+    if e == "json":
+        try:
+            s = b.decode("utf-8-sig")
+        except UnicodeError:
+            s = b.decode("latin1")
+        try:
+            disciplina, rows = json_rows(json.loads(s))
+        except (json.JSONDecodeError, ValueError) as err:
+            msg = (
+                "JSON inválido: confira vírgulas, aspas e chaves do arquivo."
+                if isinstance(err, json.JSONDecodeError)
+                else str(err)
+            )
+            return jsonify(erro=msg), 400
+        return jsonify(disciplina=disciplina, questoes=rows)
     if e == "pdf":
         pages = []
         for page in pymupdf.open(stream=b, filetype="pdf"):

@@ -91,16 +91,19 @@ async function api(path, x) {
           body: x instanceof FormData ? x : JSON.stringify(x),
         },
   );
-  if (!r.ok)
+  if (!r.ok) {
+    let erro = (await r.json().catch(() => ({}))).erro;
     throw Error(
-      r.status == 409
-        ? "Dados alterados em outro dispositivo. Recarregue a página."
-        : r.status == 401
-          ? "Acesso negado. Entre novamente."
-          : r.status == 413
-            ? "Arquivo acima do limite."
-            : "Operação falhou. Confira o arquivo e a conexão.",
+      erro ||
+        (r.status == 409
+          ? "Dados alterados em outro dispositivo. Recarregue a página."
+          : r.status == 401
+            ? "Acesso negado. Entre novamente."
+            : r.status == 413
+              ? "Arquivo acima do limite."
+              : "Operação falhou. Confira o arquivo e a conexão."),
     );
+  }
   return r.json();
 }
 function save() {
@@ -537,13 +540,33 @@ function imports() {
         sel("sub", names(), Math.max(0, d), "if(rows.length)review(rows)") +
           F("topic", "", "", "text", 'placeholder="Assunto padrão"'),
       ) +
-        `<br><a href="/modelo">Baixar modelo de importação</a><p>XLSX, CSV, DOCX, TXT ou PDF</p><label><input id=ocr type=checkbox> Forçar OCR em PDF</label><input id=source type=file onchange="extractFile(this)"><p id=status></p>` +
+        `<br><a href="/modelo">Baixar modelo de importação</a> · <a href="/modelo.json">Baixar modelo JSON</a><p>XLSX, CSV, DOCX, TXT, PDF ou JSON — ou cole o JSON na caixa abaixo</p><label><input id=ocr type=checkbox> Forçar OCR em PDF</label><input id=source type=file accept=".xlsx,.csv,.docx,.txt,.pdf,.json" onchange="extractFile(this)"><p id=status></p>` +
         T("raw", "Importar questões em massa") +
-        P("Conferir questões", 'review(parse(val("raw")))'),
+        P("Conferir questões", "conferir()"),
     ) + "<section></section>";
   $("#raw").placeholder =
     "1. Enunciado\nA) ...\nB) ...\nC) ...\nD) ...\nRESPOSTA: B\nCOMENTÁRIO: ...";
   $("#raw").style.height = "230px";
+}
+function showExtracted(v) {
+  let note = "Confira o conteúdo extraído antes de salvar.";
+  if (v && !Array.isArray(v) && Array.isArray(v.questoes)) {
+    // JSON: se a disciplina do arquivo existir aqui, já deixa selecionada
+    if (v.disciplina) {
+      let i = names().findIndex((n) => norm(n) == norm(v.disciplina));
+      if (i >= 0) $("#sub").value = i;
+      else
+        note =
+          'Disciplina "' +
+          v.disciplina +
+          '" do JSON não encontrada; confira a disciplina selecionada.';
+    }
+    review(v.questoes);
+  } else {
+    $("#raw").value = typeof v == "string" ? v : "";
+    review(Array.isArray(v) ? v : parse(v));
+  }
+  $("#status").textContent = note;
 }
 async function extractFile(el) {
   if (!el.files.length) return;
@@ -551,10 +574,23 @@ async function extractFile(el) {
   if ($("#ocr").checked) b.append("ocr", "1");
   $("#status").textContent = "Extraindo conteúdo…";
   try {
-    let v = await api("extract", b);
-    $("#status").textContent = "Confira o conteúdo extraído antes de salvar.";
-    $("#raw").value = typeof v == "string" ? v : "";
-    review(Array.isArray(v) ? v : parse(v));
+    showExtracted(await api("extract", b));
+  } catch (e) {
+    $("#status").textContent = e.message;
+  }
+}
+async function conferir() {
+  let s = val("raw");
+  if (!/^\s*[[{]/.test(s)) return review(parse(s));
+  // JSON colado na caixa: valida no servidor, igual ao arquivo .json
+  $("#status").textContent = "Conferindo JSON…";
+  try {
+    showExtracted(
+      await api(
+        "extract",
+        form(new File([s], "questoes.json", { type: "application/json" })),
+      ),
+    );
   } catch (e) {
     $("#status").textContent = e.message;
   }

@@ -5,9 +5,15 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BUCKET = os.getenv("R2_BUCKET_NAME", "").strip()
-ENDPOINT_URL = "https://3a6d61117ebd4f396c95cd46c3f12bd9.r2.cloudflarestorage.com"
 ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
 SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+# O endpoint fixo só entra como reserva quando o R2 está configurado;
+# sem as outras variáveis, o site roda local sem R2 (como diz o README).
+ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip() or (
+    "https://3a6d61117ebd4f396c95cd46c3f12bd9.r2.cloudflarestorage.com"
+    if BUCKET and ACCESS_KEY_ID and SECRET_ACCESS_KEY
+    else ""
+)
 
 R2_SETTINGS = {
     "R2_BUCKET_NAME": BUCKET,
@@ -47,13 +53,19 @@ if ENDPOINT_URL:
             "Account ID da conta (não uma chave de acesso)."
         )
 
-s3 = boto3.client(
-    "s3",
-    endpoint_url=ENDPOINT_URL or None,
-    aws_access_key_id=ACCESS_KEY_ID or None,
-    aws_secret_access_key=SECRET_ACCESS_KEY or None,
-    config=Config(signature_version="s3v4"),
-    region_name="auto",
+# Sem R2 configurado, nem cria o cliente: boto3 sem credenciais procura
+# credenciais do ambiente e pode travar a inicialização local/testes.
+s3 = (
+    boto3.client(
+        "s3",
+        endpoint_url=ENDPOINT_URL,
+        aws_access_key_id=ACCESS_KEY_ID,
+        aws_secret_access_key=SECRET_ACCESS_KEY,
+        config=Config(signature_version="s3v4"),
+        region_name="auto",
+    )
+    if BUCKET and ENDPOINT_URL and ACCESS_KEY_ID and SECRET_ACCESS_KEY
+    else None
 )
 
 def r2_ativo():
