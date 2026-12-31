@@ -467,7 +467,7 @@ function editD(i) {
   );
 }
 function inside() {
-  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].filter((j) => ADMIN() || j != 13).map((j) => B({2:"Materiais do Professor",13:"Upload de Arquivos",3:"Quiz",4:"Banco de Questões",6:"Revisar Erros",7:"Favoritos",8:"Meu Desempenho",9:"Minhas Anotações"}[j], j == 13 ? "go(2,d);upload()" : `go(${j},d)`, mi[j] || "upload", "box")).join("")}</div>`;
+  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].filter((j) => ADMIN() || j != 13).map((j) => B({2:"Materiais do Professor",13:"Upload de Arquivos",3:"Quiz",4:"Banco de Questões",6:"Revisar Erros",7:"Favoritos",8:"Meu Desempenho",9:"Minhas Anotações"}[j], j == 13 ? `go(2,${d});upload()` : `go(${j},${d})`, mi[j] || "upload", "box")).join("")}</div>`;
 }
 
 function form(f) {
@@ -623,8 +623,18 @@ function files() {
   icons();
 }
 function preview(i) {
-  let f = X.files[i];
-  modal(f.name, `<iframe src="/f/${esc(f.key)}"></iframe>`);
+  let f = X.files[i],
+    pdf = /\.pdf$/i.test(f.key);
+  modal(
+    f.name,
+    row(
+      `<a class=primary href="/f/${esc(f.key)}" target="_blank" rel="noopener">Abrir arquivo</a>` +
+        `<a href="/f/${esc(f.key)}" download="${esc(f.name)}">Baixar</a>`,
+    ) +
+      (pdf
+        ? `<p class=muted>No celular, toque em “Abrir arquivo” para ler o PDF em tela cheia.</p>`
+        : `<iframe src="/f/${esc(f.key)}"></iframe>`),
+  );
 }
 function trash() {
   A.innerHTML += "<section></section>";
