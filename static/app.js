@@ -52,9 +52,13 @@ const colors = [
     "#b57a09",
   ],
   symbols =
-    "book-open atom flask-conical calculator globe-2 dna landmark lightbulb graduation-cap brain code microscope music palette pencil scale".split(
+    "scale landmark gavel book-open scroll-text shield briefcase graduation-cap library-big file-text building-2 pen-line users book-marked columns-3 heart-handshake".split(
       " ",
     ),
+  juridical = "scale landmark gavel book-open scroll-text shield briefcase graduation-cap".split(" "),
+  genericIcons = new Set(
+    "atom flask-conical calculator globe-2 dna lightbulb brain code microscope music palette pencil".split(" "),
+  ),
   menu = [
     "Hoje",
     "Disciplinas",
@@ -224,7 +228,15 @@ async function boot() {
       notes: [],
       goal: 10,
     };
-    if (!s.data && ADMIN()) await save();
+    // Disciplinas antigas com ícone genérico ganham ícone jurídico.
+    let iconFix = false;
+    (X.d || []).forEach((disc, i) => {
+      if (genericIcons.has(disc.icon)) {
+        disc.icon = juridical[i % juridical.length];
+        iconFix = true;
+      }
+    });
+    if ((!s.data || iconFix) && ADMIN()) await save();
     let my = await api("mystate");
     MYREV = my.rev;
     X.history = my.data.history || [];

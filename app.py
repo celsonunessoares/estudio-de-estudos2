@@ -94,7 +94,7 @@ def headers(r):
                 "default-src 'self'; script-src 'self' 'unsafe-inline'; "
                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
                 "connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; "
-                "form-action 'self'; object-src 'none'"
+                "form-action 'self'; frame-src 'self'; object-src 'self'"
             ),
         }
     )

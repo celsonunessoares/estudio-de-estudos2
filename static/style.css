@@ -2,13 +2,13 @@
   box-sizing: border-box;
 }
 body {
-  --bg: #faf7f2;
+  --bg: #f6f8fc;
   --paper: white;
-  --fg: #2a1a20;
-  --sub: #7a6a70;
-  --line: #eadfd2;
-  --soft: #f7ecec;
-  --primary: #6b1029;
+  --fg: #192540;
+  --sub: #63708a;
+  --line: #e3e8f1;
+  --soft: #edf1ff;
+  --primary: #465de5;
   --gold: #c9a84c;
   margin: 0;
   background: var(--bg);
@@ -19,13 +19,13 @@ body {
     sans-serif;
 }
 body.dark {
-  --bg: #1a0e13;
-  --paper: #2a1620;
-  --fg: #f7efe8;
-  --sub: #c9b3ba;
-  --line: #4a2a36;
-  --soft: #3d1c28;
-  --primary: #e8b4c4;
+  --bg: #101624;
+  --paper: #192238;
+  --fg: #f0f4ff;
+  --sub: #acbad3;
+  --line: #32405b;
+  --soft: #27355b;
+  --primary: #94a8ff;
   --gold: #c9a84c;
   color-scheme: dark;
 }
@@ -61,12 +61,12 @@ a:hover,
   color: var(--primary);
 }
 .primary {
-  background: #6b1029;
+  background: #465de5;
   color: white;
   border-color: transparent;
 }
 .primary:hover {
-  background: #520c1f;
+  background: #3144bf;
   color: white;
 }
 .plain,
@@ -116,7 +116,7 @@ aside small {
   margin: 0 9px 32px;
 }
 .brand svg {
-  background: #6b1029;
+  background: #465de5;
   border-radius: 12px;
   color: white;
   padding: 7px;
@@ -672,7 +672,7 @@ footer {
   width: 100%;
   max-width: 34px;
   border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, #8a1a3a, #6b1029);
+  background: linear-gradient(180deg, #7b5ce0, #465de5);
 }
 .search {
   width: 210px;
@@ -725,7 +725,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 ::selection {
-  background: #6b1029;
+  background: #465de5;
   color: #fff;
 }
 /* Foco visível pra teclado e acessibilidade */
@@ -749,10 +749,10 @@ a:active {
   transform: scale(0.98);
 }
 .primary {
-  box-shadow: 0 4px 14px #6b102940;
+  box-shadow: 0 4px 14px #465de540;
 }
 .primary:hover {
-  box-shadow: 0 6px 20px #6b102955;
+  box-shadow: 0 6px 20px #465de555;
 }
 /* Cartões com profundidade suave */
 .box {
@@ -945,7 +945,7 @@ h1, h2, .pitch h1, .hero h1 { font-family: Georgia, "Times New Roman", serif; le
 .hero { border-top: 3px solid var(--gold); }
 .box { border-color: var(--line); }
 aside button.on, aside button:hover { box-shadow: inset 3px 0 0 var(--gold); }
-.bar i { background: linear-gradient(90deg, #6b1029, var(--gold)); }
+.bar i { background: linear-gradient(90deg, #465de5, #7b5ce0); }
 .landing .pitch h1 { color: var(--primary); }
 body.dark .landing .pitch h1 { color: var(--fg); }
 ::selection { background: #c9a84c55; }
