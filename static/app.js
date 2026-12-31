@@ -29,12 +29,15 @@ const $ = (s) => document.querySelector(s),
   day = (t) => new Date(t).toLocaleDateString("sv-SE"),
   clock = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 let X,
+  ME = { role: "user", name: "" },
+  USERS = [],
   rev,
   d = -1,
   page = 0,
   timer,
   queue = Promise.resolve(),
   failed = false;
+const ADMIN = () => ME.role == "admin";
 const colors = [
     "#485ee6",
     "#0b937f",
@@ -142,8 +145,48 @@ document.addEventListener("click", (e) => {
   if (narrow() && !e.target.closest("aside,#hamb"))
     document.body.classList.add("hide");
 });
+function authScreen(mode = "login") {
+  S.hidden = H.hidden = true;
+  document.body.classList.add("hide");
+  let login = mode == "login";
+  A.innerHTML =
+    `<form class="box login">${brand}<h2>Seu espaço de estudos</h2>` +
+    `<div class=row>${B("Entrar", "authScreen('login')", "", login ? "on" : "")}${B("Solicitar acesso", "authScreen('register')", "", login ? "" : "on")}</div><br>` +
+    (login
+      ? F("email", "E-mail", "", "email", 'placeholder="Administrador: deixe em branco" autocomplete="username"') +
+        F("pw", "Senha", "", "password", 'required autocomplete="current-password"') +
+        `<button class=primary>Entrar</button>`
+      : F("name", "Nome completo", "", "text", 'required autocomplete="name"') +
+        F("email", "E-mail", "", "email", "required autocomplete=\"email\"") +
+        F("phone", "Telefone (com DDD)", "", "tel", 'required autocomplete="tel" placeholder="(86) 99999-9999"') +
+        F("pw", "Crie uma senha", "", "password", 'required minlength=6 autocomplete="new-password"') +
+        `<button class=primary>Solicitar acesso</button><p class=muted>Seu cadastro fica pendente até o administrador liberar. Depois é só entrar com seu e-mail e senha.</p>`) +
+    `</form>`;
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      if (login) {
+        await api("login", { email: val("email"), pw: val("pw") });
+        location.reload();
+      } else {
+        await api("register", {
+          name: val("name"),
+          email: val("email"),
+          phone: val("phone"),
+          pw: val("pw"),
+        });
+        authScreen("login");
+        msg("Cadastro enviado! Aguarde a liberação do administrador.");
+      }
+    } catch (e) {
+      msg(e.message);
+    }
+  };
+  icons();
+}
 async function boot() {
   try {
+    ME = await api("me");
     let s = await api("state");
     rev = s.rev;
     X = s.data || {
@@ -162,19 +205,7 @@ async function boot() {
     if (!s.data) await save();
     go(0);
   } catch (e) {
-    S.hidden = H.hidden = true;
-    document.body.classList.add("hide");
-    A.innerHTML = `<form class="box login">${brand}<h2>Seu espaço de estudos</h2>${F("pw", "Senha pessoal", "", "password", "required")}<button class=primary>Entrar</button></form>`;
-    $("form").onsubmit = async (e) => {
-      e.preventDefault();
-      try {
-        await api("login", { pw: val("pw") });
-        location.reload();
-      } catch (e) {
-        msg(e.message);
-      }
-    };
-    icons();
+    authScreen();
   }
 }
 const names = () => X.d.map((s) => s.name),
@@ -189,17 +220,22 @@ const names = () => X.d.map((s) => s.name),
     ),
   back = () => B("Voltar à disciplina", "go(12,d)", "arrow-left");
 function shell() {
+  let admin = ME.role == "admin";
   S.innerHTML =
     brand +
     menu
-      .map(
-        (t, i) =>
-          ([0, 3, 10].includes(i)
-            ? `<small>${i == 0 ? "PRINCIPAL" : i == 3 ? "ESTUDOS" : "SISTEMA"}</small>`
-            : "") + B(t, `go(${i})`, mi[i], page == i ? "on" : ""),
+      .map((t, i) =>
+        !admin && [5, 10, 11].includes(i)
+          ? ""
+          : ([0, 3, 10].includes(i)
+              ? `<small>${i == 0 ? "PRINCIPAL" : i == 3 ? "ESTUDOS" : "SISTEMA"}</small>`
+              : "") + B(t, `go(${i})`, mi[i], page == i ? "on" : ""),
       )
-      .join("");
-  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
+      .join("") +
+    (admin
+      ? B("Usuários", "go(14)", "users", page == 14 ? "on" : "")
+      : "");
+  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
   icons();
 }
 async function logout() {
@@ -209,6 +245,7 @@ async function logout() {
   location.reload();
 }
 function go(i, s = -1) {
+  if (!ADMIN() && [5, 10, 11, 14].includes(i)) i = 0;
   pause();
   D.close();
   page = i;
@@ -232,6 +269,8 @@ function go(i, s = -1) {
     settings,
     trash,
     inside,
+    materials,
+    usersPage,
   ][i]();
   icons();
   scrollTo(0, 0);
@@ -272,7 +311,7 @@ function hoje(all, seen, today) {
     hello = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite",
     meta = Math.min(100, pct(today, X.goal));
   return (
-    `<section class=hero><h1>${hello} · Revisão do dia</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas${streak > 1 ? ` · ${streak} dias em sequência` : ""}${today >= X.goal ? " · meta batida!" : ""}</p>${bar(meta)}<br>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + B("Importar questões", "go(5)", "file-input"))}</section>` +
+    `<section class=hero><h1>${hello} · Revisão do dia</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas${streak > 1 ? ` · ${streak} dias em sequência` : ""}${today >= X.goal ? " · meta batida!" : ""}</p>${bar(meta)}<br>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + (ADMIN() ? B("Importar questões", "go(5)", "file-input") : ""))}</section>` +
     `<div class="grid hoje">` +
     box(
       `<h3>${I("rotate-ccw")} Revisar erros</h3><p class=muted>${erros ? erros + (erros == 1 ? " questão errada aguardando revisão" : " questões erradas aguardando revisão") : "Nenhum erro pendente. Bom trabalho!"}</p>` +
@@ -284,7 +323,7 @@ function hoje(all, seen, today) {
           ? P("Responder inéditas", "go(3);$('#mode').value=5", "play")
           : X.q.length
             ? ""
-            : P("Importar questões", "go(5)", "file-input")),
+            : ADMIN() ? P("Importar questões", "go(5)", "file-input") : ""),
     ) +
     box(
       `<h3>${I("target")} Assunto pra reforçar</h3><p class=muted>${weak ? `<b>${esc(weak.topic)}</b> · ${esc(names()[weak.d] || "")}<br>${pct(weak.ok, weak.n)}% de acerto nos últimos 7 dias (${weak.ok} de ${weak.n})` : "Responda algumas questões e eu aponto aqui o assunto com menor acerto da semana."}</p>` +
@@ -299,13 +338,13 @@ function home() {
     today = all.filter((a) => day(a.date) == day(Date.now())).length;
   A.innerHTML =
     (page ? "" : hoje(all, seen, today)) +
-    `<div class=line><h2>Minhas disciplinas</h2>${B("Personalizar", "editD(0)", "sliders-horizontal")}</div><div class=grid>` +
+    `<div class=line><h2>Minhas disciplinas</h2>${ADMIN() ? B("Personalizar", "editD(0)", "sliders-horizontal") : ""}</div><div class=grid>` +
     X.d
       .map((s, i) => {
         let q = X.q.filter((a) => a.d == i),
           a = all.filter((a) => a.d == i),
           v = pct(q.filter((x) => seen.has(x.id)).length, q.length);
-        return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span>${B("", `event.stopPropagation();editD(${i})`, "pencil", "plain")}</div><h3>${esc(s.name)}</h3><div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} arquivos ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${pct(a.filter((x) => x.ok).length, a.length)}%</b></div><div class=line>Progresso <b>${v}%</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
+        return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span>${ADMIN() ? B("", `event.stopPropagation();editD(${i})`, "pencil", "plain") : ""}</div><h3>${esc(s.name)}</h3><div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} arquivos ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${pct(a.filter((x) => x.ok).length, a.length)}%</b></div><div class=line>Progresso <b>${v}%</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
       })
       .join("") +
     "</div>";
@@ -337,7 +376,7 @@ function editD(i) {
   );
 }
 function inside() {
-  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].map((j, k) => B(["Materiais do Professor", "Upload de Arquivos", "Quiz", "Banco de Questões", "Revisar Erros", "Favoritos", "Meu Desempenho", "Minhas Anotações"][k], j == 13 ? "go(2,d);upload()" : `go(${j},d)`, mi[j] || "upload", "box")).join("")}</div>`;
+  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].filter((j) => ADMIN() || j != 13).map((j) => B({2:"Materiais do Professor",13:"Upload de Arquivos",3:"Quiz",4:"Banco de Questões",6:"Revisar Erros",7:"Favoritos",8:"Meu Desempenho",9:"Minhas Anotações"}[j], j == 13 ? "go(2,d);upload()" : `go(${j},d)`, mi[j] || "upload", "box")).join("")}</div>`;
 }
 
 function form(f) {
@@ -360,8 +399,7 @@ function materials() {
   A.innerHTML +=
     row(
       filterD() +
-        P("Upload de arquivos", "upload()", "upload") +
-        B("Nova pasta", "newFolder()", "folder-plus"),
+        (ADMIN() ? P("Upload de arquivos", "upload()", "upload") + B("Nova pasta", "newFolder()", "folder-plus") : ""),
     ) +
     `<br><div class=row><input id=search placeholder="Buscar arquivo ou assunto" oninput="files()">${sel("sort", ["Mais recentes", "Nome", "Tamanho"], 0, "files()")}${d >= 0 ? sel("path", ["Todas as pastas", ...folders(d).map((x) => x || "Raiz")], 0, "files()") : ""}</div><section></section>`;
   files();
@@ -473,7 +511,7 @@ function files() {
             row(
               (f.trash
                 ? ""
-                : B("Editar / mover", `upload(${f.i})`) +
+                : (ADMIN() ? B("Editar / mover", `upload(${f.i})`) : "") +
                   B(
                     f.fav ? "Desfavoritar" : "Favoritar",
                     `X.files[${f.i}].fav=!X.files[${f.i}].fav;save();files()`,
@@ -483,10 +521,10 @@ function files() {
                     ? B("Visualizar", `preview(${f.i})`)
                     : "")) +
                 `<a href="/f/${esc(f.key)}" download="${esc(f.name)}">Baixar</a>` +
-                B(
+                (ADMIN() ? B(
                   f.trash ? "Restaurar" : "Excluir",
                   `if(X.files[${f.i}].trash||confirm('Mover para a lixeira?')){X.files[${f.i}].trash=!X.files[${f.i}].trash;save();files()}`,
-                ),
+                ) : ""),
             ),
         ),
       )
@@ -507,17 +545,19 @@ function favs() {
 }
 function notes() {
   A.innerHTML +=
-    row(filterD() + P("Nova anotação", "note()", "plus")) +
+    row(filterD() + (ADMIN() ? P("Nova anotação", "note()", "plus") : "")) +
     X.notes
       .map((n, i) =>
         scope(n)
           ? box(
               `<b>${esc(names()[n.d])}</b><pre>${esc(n.text)}</pre>` +
-                B("Editar", `note(${i})`) +
-                B(
-                  "Excluir",
-                  `if(confirm('Excluir anotação?')){X.notes.splice(${i},1);save();go(9,d)}`,
-                ),
+                (ADMIN()
+                  ? B("Editar", `note(${i})`) +
+                    B(
+                      "Excluir",
+                      `if(confirm('Excluir anotação?')){X.notes.splice(${i},1);save();go(9,d)}`,
+                    )
+                  : ""),
             )
           : "",
       )
@@ -772,8 +812,7 @@ function bank() {
     `<h2>Questões</h2>` +
     row(
       filterD() +
-        P("Nova questão", "editQ()", "plus") +
-        B("Importar questões em massa", "go(5,d)") +
+        (ADMIN() ? P("Nova questão", "editQ()", "plus") + B("Importar questões em massa", "go(5,d)") : "") +
         B("Exportar CSV", "exportQ()") +
         B("Exportar JSON", "exportJSON()") +
         (page == 6 ? P("Revisar erros", 'go(3,d);$("#mode").value=3') : ""),
@@ -781,9 +820,9 @@ function bank() {
     box(
       row(
         `<input id=find placeholder="Pesquisar" oninput="pg=0;listing()"><label><input type=checkbox id=dup onchange="pg=0;listing()"> Repetidas</label>` +
-          B("Selecionar página", "mark()") +
-          B("Transferir", "transfer()") +
-          B("Excluir", "removeQ()"),
+          (ADMIN() ? B("Selecionar página", "mark()") : "") +
+          (ADMIN() ? B("Transferir", "transfer()") : "") +
+          (ADMIN() ? B("Excluir", "removeQ()") : ""),
       ),
     ) +
     "<div id=list></div>";
@@ -835,15 +874,13 @@ function listing() {
         return box(
           `<label><input type=checkbox ${selected.has(q.id) ? "checked" : ""} onchange="choose(${i},this.checked)"> ${esc([names()[q.d], q.topic, q.level, q.prof, q.report ? "⚑ " + q.report : ""].filter(Boolean).join(" · "))}</label><pre>${esc(q.text)}</pre>` +
             row(
-              B("Editar", `editQ(${i})`) +
-                B("Duplicar", `editQ(${i},true)`) +
-                B(q.off ? "Ativar" : "Desativar", `flip(${i},'off')`) +
+              (ADMIN() ? B("Editar", `editQ(${i})`) + B("Duplicar", `editQ(${i},true)`) + B(q.off ? "Ativar" : "Desativar", `flip(${i},'off')`) : "") +
                 B(
                   q.fav ? "Desfavoritar" : "Favoritar",
                   `flip(${i},'fav')`,
                   "star",
                 ) +
-                B("Excluir", `removeQ(${i})`),
+                (ADMIN() ? B("Excluir", `removeQ(${i})`) : ""),
             ),
         );
       })
@@ -1389,4 +1426,108 @@ async function restore() {
       msg(e.message);
     }
 }
+const statusLabel = {
+  pending: "Pendente",
+  approved: "Liberado",
+  rejected: "Recusado",
+  disabled: "Desativado",
+};
+async function usersPage() {
+  A.innerHTML += `<div class=line><h2>Usuários</h2>${P("Novo usuário", "userForm()", "plus")}</div><p class=muted>Quem se cadastra fica pendente até você liberar. Usuário liberado estuda pelo seu conteúdo, mas só você edita.</p><div id=users><p class=muted>Carregando…</p></div>`;
+  try {
+    USERS = await api("admin/users");
+    renderUsers();
+  } catch (e) {
+    msg(e.message);
+  }
+}
+function renderUsers() {
+  let pend = USERS.filter((u) => u.status == "pending").length;
+  $("#users").innerHTML =
+    (pend ? box(`<b>${pend} cadastro(s) aguardando liberação.</b>`) : "") +
+    (USERS.map(
+      (u) =>
+        box(
+          `<div class=line><b>${esc(u.name)}</b><span class="status ${u.status}">${statusLabel[u.status]}</span></div>` +
+            `<p>${esc(u.email)} · ${esc(u.phone)}<br><small>Cadastro em ${new Date(u.created_at * 1000).toLocaleDateString("pt-BR")}</small></p>` +
+            row(
+              (u.status != "approved"
+                ? P("Liberar", `setUserStatus(${u.id},'approved')`, "check")
+                : B("Desativar", `setUserStatus(${u.id},'disabled')`)) +
+                (u.status == "pending"
+                  ? B("Recusar", `setUserStatus(${u.id},'rejected')`)
+                  : "") +
+                B("Editar", `userForm(${u.id})`, "pencil") +
+                B("Excluir", `deleteUser(${u.id})`, "trash-2"),
+            ),
+        ),
+    ).join("") || box("Nenhum usuário cadastrado ainda."));
+  icons();
+}
+async function setUserStatus(id, status) {
+  let u = USERS.find((x) => x.id == id);
+  try {
+    await api("admin/users/" + id, { ...u, status, pw: "" });
+    msg(status == "approved" ? "Usuário liberado." : "Situação atualizada.");
+    go(14);
+  } catch (e) {
+    msg(e.message);
+  }
+}
+async function deleteUser(id) {
+  let u = USERS.find((x) => x.id == id);
+  if (!confirm(`Excluir o cadastro de ${u.name}?`)) return;
+  try {
+    await api(`admin/users/${id}/delete`, {});
+    msg("Usuário excluído.");
+    go(14);
+  } catch (e) {
+    msg(e.message);
+  }
+}
+function userForm(id) {
+  let u = USERS.find((x) => x.id == id) || {
+    name: "",
+    email: "",
+    phone: "",
+    status: "approved",
+  };
+  modal(
+    id ? "Editar usuário" : "Novo usuário",
+    F("un", "Nome completo", u.name) +
+      F("ue", "E-mail", u.email, "email") +
+      F("up", "Telefone (com DDD)", u.phone, "tel") +
+      `<label>Situação<select id=us>${Object.entries(statusLabel)
+        .map(
+          ([k, v]) =>
+            `<option value="${k}" ${u.status == k ? "selected" : ""}>${v}</option>`,
+        )
+        .join("")}</select></label>` +
+      F(
+        "uw",
+        id ? "Nova senha (deixe em branco pra manter)" : "Senha do usuário",
+        "",
+        "password",
+      ) +
+      P("Salvar", `saveUser(${id || 0})`),
+  );
+}
+async function saveUser(id) {
+  let data = {
+    name: val("un"),
+    email: val("ue"),
+    phone: val("up"),
+    status: val("us"),
+    pw: val("uw"),
+  };
+  try {
+    await api(id ? "admin/users/" + id : "admin/users", data);
+    D.close();
+    msg("Usuário salvo.");
+    go(14);
+  } catch (e) {
+    msg(e.message);
+  }
+}
+
 boot();

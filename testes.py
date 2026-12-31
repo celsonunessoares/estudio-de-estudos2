@@ -104,6 +104,44 @@ assert file("restore", "backup.zip", c.get("/backup").data) == x
 cinco = [{"enunciado": "Q5", "alternativas": ["a", "b", "c", "d", "e"], "correta": 4}]
 r = file("extract", "cinco.json", json.dumps(cinco).encode())["questoes"][0]
 assert r[5] == "e" and r[6] == "E"
+
+# Usuários: cadastro pendente, liberação pelo admin, conteúdo só o admin edita
+u = app.test_client()
+def upost(route, data=None):
+    return u.post("/" + route, headers={"X-Estudio": "1"}, json=data)
+cadastro = {"name": "Maria Silva", "email": "maria@exemplo.com",
+            "phone": "(86) 99999-0000", "pw": "segredo1"}
+assert upost("register", cadastro).status_code == 200
+assert upost("register", cadastro).status_code == 409  # e-mail repetido
+r = upost("login", {"email": cadastro["email"], "pw": cadastro["pw"]})
+assert r.status_code == 403 and "aguarda liberação" in r.json["erro"]
+lista = c.get("/admin/users").json
+assert lista[0]["status"] == "pending" and lista[0]["name"] == "Maria Silva"
+uid = lista[0]["id"]
+assert u.get("/admin/users").status_code in (401, 403)
+assert post("admin/users/%d" % uid, json={**cadastro, "status": "approved", "pw": ""}).status_code == 200
+assert upost("login", {"email": cadastro["email"], "pw": cadastro["pw"]}).json["role"] == "user"
+assert u.get("/admin/users").status_code == 403
+assert u.get("/backup").status_code == 403
+atual = u.get("/state").json
+# estudar pode: histórico e favorito
+estudo = json.loads(json.dumps(atual["data"]))
+estudo["history"] = [{"id": "h1", "ok": True}]
+if estudo["q"]:
+    estudo["q"][0]["fav"] = True
+r = upost("state", {"rev": atual["rev"], "data": estudo})
+assert r.status_code == 200, r.json
+# editar conteúdo não pode
+atual = u.get("/state").json
+editado = json.loads(json.dumps(atual["data"]))
+editado["q"] = []
+r = upost("state", {"rev": atual["rev"], "data": editado})
+assert r.status_code == 403 and "administrador" in r.json["erro"]
+# desativar derruba a sessão aberta
+post("admin/users/%d" % uid, json={**cadastro, "status": "disabled", "pw": ""})
+assert u.get("/state").status_code == 401
+assert post("admin/users/%d/delete" % uid).status_code == 200
+assert c.get("/admin/users").json == []
 post("logout")
 assert c.get("/f/" + k).status_code == 401
 print("Testes do servidor concluídos.")

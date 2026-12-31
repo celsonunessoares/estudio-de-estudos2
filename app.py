@@ -16,6 +16,7 @@ storage.restaurar_db_do_r2(db_path)
 
 app.config.update(
     MAX_CONTENT_LENGTH=256 * 1024**2,
+    PERMANENT_SESSION_LIFETIME=30 * 24 * 3600,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS") == "1",
 )
@@ -28,6 +29,19 @@ def db():
 with db() as c:
     c.execute(
         "create table if not exists studio(id integer primary key,secret,password,rev,state)"
+    )
+    # Usuários liberados pelo administrador; todos acessam o mesmo conteúdo.
+    c.execute(
+        """create table if not exists users(
+            id integer primary key,
+            name text not null,
+            email text not null unique collate nocase,
+            phone text not null,
+            password text not null,
+            status text not null default 'pending',
+            created_at integer not null,
+            approved_at integer
+        )"""
     )
     if not c.execute("select 1 from studio").fetchone():
         pw = os.getenv("SENHA") or secrets.token_urlsafe(14)
@@ -46,12 +60,21 @@ with db() as c:
 def secure():
     if request.method == "POST" and request.headers.get("X-Estudio") != "1":
         abort(403)
-    if (
-        request.path not in ("/", "/login")
-        and not request.path.startswith("/static/")
-        and not session.get("ok")
+    if request.path in ("/", "/login", "/register") or request.path.startswith(
+        "/static/"
     ):
+        return
+    if not session.get("ok"):
         abort(401)
+    # Desativar/excluir vale na hora, mesmo com a sessão aberta.
+    if session.get("role") == "user":
+        with db() as c:
+            row = c.execute(
+                "select status from users where id=?", (session.get("uid"),)
+            ).fetchone()
+        if not row or row[0] != "approved":
+            session.clear()
+            abort(401)
 
 
 @app.after_request
@@ -71,12 +94,196 @@ def home():
     return app.send_static_file("index.html")
 
 
+def require_admin():
+    if session.get("role") != "admin":
+        abort(403)
+
+
+def clean_user(data, require_password=True):
+    name = str(data.get("name") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    phone = str(data.get("phone") or "").strip()
+    pw = str(data.get("pw") or "")
+    if len(name) < 2:
+        return None, "Informe o nome completo."
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return None, "Informe um e-mail válido."
+    if len(re.sub(r"\D", "", phone)) < 8:
+        return None, "Informe um telefone válido com DDD."
+    if require_password and len(pw) < 6:
+        return None, "A senha precisa ter pelo menos 6 caracteres."
+    return {"name": name, "email": email, "phone": phone, "pw": pw}, None
+
+
+@app.post("/register")
+def register():
+    """Solicitação de acesso: nasce pendente até o administrador liberar."""
+    time.sleep(0.4)
+    user, erro = clean_user(request.json or {})
+    if erro:
+        return jsonify(erro=erro), 400
+    try:
+        with db() as c:
+            c.execute(
+                "insert into users(name,email,phone,password,status,created_at)"
+                " values(?,?,?,?,'pending',?)",
+                (
+                    user["name"],
+                    user["email"],
+                    user["phone"],
+                    generate_password_hash(user["pw"]),
+                    int(time.time()),
+                ),
+            )
+            c.commit()
+    except sqlite3.IntegrityError:
+        return jsonify(erro="Este e-mail já tem um cadastro. Tente entrar."), 409
+    storage.salvar_db_no_r2(db_path)
+    return jsonify(True)
+
+
 @app.post("/login")
 def login():
     time.sleep(0.4)
-    if not check_password_hash(password, request.json["pw"]):
-        abort(401)
-    session["ok"] = True
+    data = request.json or {}
+    email = str(data.get("email") or "").strip().lower()
+    pw = str(data.get("pw") or "")
+    # Administrador: e-mail em branco (ou "admin") + a senha pessoal atual.
+    if email in ("", "admin") and check_password_hash(password, pw):
+        session.clear()
+        session.permanent = True
+        session.update(ok=True, role="admin", name="Administrador", email="")
+        return jsonify(role="admin", name="Administrador")
+    with db() as c:
+        row = c.execute(
+            "select id,name,email,password,status from users where email=?", (email,)
+        ).fetchone()
+    if not row or not check_password_hash(row[3], pw):
+        return jsonify(erro="E-mail ou senha incorretos."), 401
+    if row[4] != "approved":
+        msg = {
+            "pending": "Seu cadastro ainda aguarda liberação do administrador.",
+            "rejected": "Seu cadastro não foi liberado. Fale com o administrador.",
+            "disabled": "Seu acesso foi desativado. Fale com o administrador.",
+        }.get(row[4], "Acesso não liberado.")
+        return jsonify(erro=msg), 403
+    session.clear()
+    session.permanent = True
+    session.update(ok=True, role="user", uid=row[0], name=row[1], email=row[2])
+    return jsonify(role="user", name=row[1])
+
+
+@app.get("/me")
+def me():
+    return jsonify(
+        role=session.get("role", "user"),
+        name=session.get("name", ""),
+        email=session.get("email", ""),
+    )
+
+
+def user_dict(row):
+    return dict(
+        zip(
+            ["id", "name", "email", "phone", "status", "created_at", "approved_at"],
+            row,
+        )
+    )
+
+
+@app.get("/admin/users")
+def admin_users():
+    require_admin()
+    with db() as c:
+        rows = c.execute(
+            "select id,name,email,phone,status,created_at,approved_at from users"
+            " order by status='pending' desc, created_at desc"
+        ).fetchall()
+    return jsonify([user_dict(r) for r in rows])
+
+
+@app.post("/admin/users")
+def admin_create_user():
+    require_admin()
+    user, erro = clean_user(request.json or {})
+    if erro:
+        return jsonify(erro=erro), 400
+    status = (request.json or {}).get("status", "approved")
+    if status not in ("pending", "approved", "rejected", "disabled"):
+        return jsonify(erro="Situação inválida."), 400
+    try:
+        with db() as c:
+            cur = c.execute(
+                "insert into users(name,email,phone,password,status,created_at,approved_at)"
+                " values(?,?,?,?,?,?,?)",
+                (
+                    user["name"],
+                    user["email"],
+                    user["phone"],
+                    generate_password_hash(user["pw"]),
+                    status,
+                    int(time.time()),
+                    int(time.time()) if status == "approved" else None,
+                ),
+            )
+            c.commit()
+            uid = cur.lastrowid
+    except sqlite3.IntegrityError:
+        return jsonify(erro="Este e-mail já tem um cadastro."), 409
+    storage.salvar_db_no_r2(db_path)
+    return jsonify(id=uid)
+
+
+@app.post("/admin/users/<int:uid>")
+def admin_update_user(uid):
+    require_admin()
+    data = request.json or {}
+    user, erro = clean_user(data, require_password=False)
+    if erro:
+        return jsonify(erro=erro), 400
+    status = data.get("status", "pending")
+    if status not in ("pending", "approved", "rejected", "disabled"):
+        return jsonify(erro="Situação inválida."), 400
+    if user["pw"] and len(user["pw"]) < 6:
+        return jsonify(erro="A nova senha precisa ter pelo menos 6 caracteres."), 400
+    try:
+        with db() as c:
+            if not c.execute("select 1 from users where id=?", (uid,)).fetchone():
+                abort(404)
+            c.execute(
+                "update users set name=?,email=?,phone=?,status=?,"
+                "approved_at=case when ?='approved' and approved_at is null"
+                " then ? else approved_at end where id=?",
+                (
+                    user["name"],
+                    user["email"],
+                    user["phone"],
+                    status,
+                    status,
+                    int(time.time()),
+                    uid,
+                ),
+            )
+            if user["pw"]:
+                c.execute(
+                    "update users set password=? where id=?",
+                    (generate_password_hash(user["pw"]), uid),
+                )
+            c.commit()
+    except sqlite3.IntegrityError:
+        return jsonify(erro="Este e-mail já tem um cadastro."), 409
+    storage.salvar_db_no_r2(db_path)
+    return jsonify(True)
+
+
+@app.post("/admin/users/<int:uid>/delete")
+def admin_delete_user(uid):
+    require_admin()
+    with db() as c:
+        if not c.execute("delete from users where id=?", (uid,)).rowcount:
+            abort(404)
+        c.commit()
+    storage.salvar_db_no_r2(db_path)
     return jsonify(True)
 
 
@@ -91,6 +298,29 @@ def state():
     with db() as c:
         if request.method == "POST":
             x = request.json
+            if session.get("role") != "admin":
+                row = c.execute("select state from studio").fetchone()
+                old = json.loads(row[0]) if row and row[0] != "null" else None
+                if old is not None:
+                    new = x["data"]
+                    strip = lambda qs: [
+                        {k: v for k, v in q.items() if k != "fav"} for q in qs
+                    ]
+                    if (
+                        new.get("d") != old.get("d")
+                        or strip(new.get("files", []))
+                        != strip(old.get("files", []))
+                        or new.get("folders") != old.get("folders")
+                        or new.get("notes") != old.get("notes")
+                        or new.get("goal") != old.get("goal")
+                        or strip(new.get("q", [])) != strip(old.get("q", []))
+                    ):
+                        return (
+                            jsonify(
+                                erro="Somente o administrador pode editar o conteúdo."
+                            ),
+                            403,
+                        )
             if not c.execute(
                 "update studio set state=?,rev=rev+1 where rev=?",
                 (json.dumps(x["data"], ensure_ascii=False), x["rev"]),
@@ -154,6 +384,7 @@ def view(k):
 
 @app.post("/upload")
 def upload():
+    require_admin()
     f = request.files["file"]
     e = f.filename.split(".")[-1].lower()
     valid(f.read(8192), e)
@@ -176,6 +407,7 @@ def safezip(b):
 
 @app.get("/backup")
 def backup():
+    require_admin()
     with db() as c:
         data = c.execute("select state from studio").fetchone()[0]
     out = tempfile.SpooledTemporaryFile(2**22)
@@ -195,6 +427,7 @@ def backup():
 
 @app.post("/restore")
 def restore():
+    require_admin()
     z = safezip(request.files["file"].read())
     x = json.loads(z.read("dados.json"))
     if len(x["d"]) != 8 or not all(
@@ -385,6 +618,7 @@ def model_json():
 
 @app.post("/extract")
 def extract():
+    require_admin()
     f = request.files["file"]
     b = f.read()
     e = f.filename.split(".")[-1].lower()

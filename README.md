@@ -1,6 +1,6 @@
 # Estúdio de Estudos
 
-Aplicação pessoal em português com um único espaço protegido por senha. Inicia vazia. Os dados do site anterior no navegador não são importados automaticamente. Preserve o navegador e os backups antigos.
+Aplicação em português, responsiva (celular, tablet, notebook e desktop), com um único espaço de estudos compartilhado. O administrador entra com a senha pessoal (e-mail em branco na tela de entrada) e é o único que edita o conteúdo. Outras pessoas usam "Solicitar acesso" (nome, e-mail, telefone e senha própria); o cadastro fica pendente até o administrador liberar na tela Usuários (liberar, recusar, editar, desativar e excluir). Usuário liberado entra com e-mail e senha, estuda pelo mesmo conteúdo e não edita, importa nem exclui nada. Inicia vazia. Os dados do site anterior no navegador não são importados automaticamente. Preserve o navegador e os backups antigos.
 
 ## Início rápido com Docker
 

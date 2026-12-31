@@ -436,3 +436,114 @@ progress {
     --sub: black;
   }
 }
+
+/* Usuários (admin) */
+.status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.status.pending {
+  background: #fff3cd;
+  color: #8a6100;
+}
+.status.approved {
+  background: #d4f7e6;
+  color: #086244;
+}
+.status.rejected,
+.status.disabled {
+  background: #ffe3e3;
+  color: #a21d37;
+}
+body.dark .status.pending {
+  background: #4a3a10;
+  color: #ffd97a;
+}
+body.dark .status.approved {
+  background: #0d3d2a;
+  color: #7fe7bd;
+}
+body.dark .status.rejected,
+body.dark .status.disabled {
+  background: #4a1622;
+  color: #ffa4b5;
+}
+
+/* Responsivo: tablet */
+@media (max-width: 1160px) {
+  .grid.hoje {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 930px) {
+  aside {
+    width: min(84vw, 260px);
+  }
+  article {
+    width: 94%;
+  }
+  .grid.hoje {
+    grid-template-columns: 1fr;
+  }
+  header {
+    height: auto;
+    min-height: 62px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+/* Responsivo: celular */
+@media (max-width: 690px) {
+  body {
+    font-size: 15px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* evita zoom automático no iPhone */
+  }
+  article {
+    width: 95%;
+    margin-bottom: 48px;
+  }
+  .login {
+    margin: 6vh auto;
+    width: 100%;
+  }
+  .login .row button {
+    flex: 1;
+  }
+  .login button.primary {
+    width: 100%;
+    padding: 13px;
+  }
+  .hero .row button,
+  .box .row button,
+  .box .row a {
+    flex: 1 1 auto;
+  }
+  .option {
+    padding: 14px;
+    font-size: 15px;
+  }
+  dialog {
+    width: 96%;
+    padding: 16px;
+  }
+  output {
+    width: calc(100% - 32px);
+    text-align: center;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  .row select,
+  .row input {
+    min-width: 110px;
+  }
+}
