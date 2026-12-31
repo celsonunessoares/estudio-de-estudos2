@@ -67,6 +67,16 @@ assert post("extract", {"file": (io.BytesIO(b"{quebrado"), "x.json")}).status_co
 assert post("extract", {"file": (io.BytesIO(b"42"), "x.json")}).status_code == 400
 modelo = json.loads(c.get("/modelo.json").data)
 assert file("extract", "modelo.json", json.dumps(modelo).encode())["questoes"][0][5] == "C"
+# Exportação reimportável: várias disciplinas, favorita, desativada e professor
+exportado = {
+    "questoes": [
+        {"disciplina": "Teoria do Crime", "enunciado": "Q1", "alternativas": ["a", "b", "c", "d"], "correta": 0, "favorita": True, "professor": "Jefferson"},
+        {"disciplina": "Constitucional", "enunciado": "Q2", "alternativas": ["a", "b", "c", "d"], "correta": 1, "desativada": True},
+    ]
+}
+r = file("extract", "exportado.json", json.dumps(exportado).encode())["questoes"]
+assert r[0][9] == "Teoria do Crime" and r[0][10] == "1" and r[0][12] == "Jefferson"
+assert r[1][9] == "Constitucional" and r[1][11] == "1"
 a = pymupdf.open()
 p = a.new_page()
 p.insert_text((50, 100), "Teste de leitura 123", fontsize=24)

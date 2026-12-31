@@ -260,7 +260,10 @@ def json_rows(data):
     A-D), comentario, assunto e dificuldade. fonte e tags, quando
     presentes, são acrescentados ao comentário, pois a questão salva
     não tem campos próprios para eles. Questões incompletas viram
-    linhas da prévia para correção, sem bloquear as demais.
+    linhas da prévia para correção, sem bloquear as demais. As colunas
+    extras (disciplina da questão, favorita, desativada, professor)
+    permitem exportar em JSON e reimportar sem perder esses dados,
+    inclusive um arquivo com várias disciplinas.
     """
     disciplina = ""
     if isinstance(data, dict):
@@ -283,7 +286,7 @@ def json_rows(data):
     for item in items:
         if not isinstance(item, dict):
             rows.append(
-                ["", "", "", "", "", "", "Item inválido no JSON: esperado um objeto.", "", ""]
+                ["", "", "", "", "", "", "Item inválido no JSON: esperado um objeto.", "", "", "", "", "", ""]
             )
             continue
         q = {_norm_key(k): v for k, v in item.items()}
@@ -317,6 +320,10 @@ def json_rows(data):
             comment = (comment + "\n" if comment else "") + "Fonte: " + fonte
         if tags:
             comment = (comment + "\n" if comment else "") + "Tags: " + tags
+        def flag(*names):
+            v = _pick(q, *names)
+            return "1" if v is True or v == 1 or str(v).strip().lower() in ("sim", "true", "1") else ""
+
         rows.append(
             [
                 _text(_pick(q, "enunciado", "questao", "pergunta", "texto", "text", "question")),
@@ -325,6 +332,10 @@ def json_rows(data):
                 comment,
                 _text(_pick(q, "assunto", "topico", "topic", "subject")),
                 _text(_pick(q, "dificuldade", "nivel", "level", "difficulty")),
+                _text(_pick(q, "disciplina", "discipline", "materia")) or disciplina,
+                flag("favorita", "favorito", "fav", "favorite"),
+                flag("desativada", "desativado", "inativa", "off"),
+                _text(_pick(q, "professor", "prof", "teacher")),
             ]
         )
     return disciplina, rows

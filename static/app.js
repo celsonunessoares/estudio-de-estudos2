@@ -641,10 +641,13 @@ async function conferir() {
   }
 }
 function make(r, s) {
-  let a = Array.from({ length: 9 }, (_, i) => String(r[i] || "").trim()),
-    key = a[5].toUpperCase();
+  let a = Array.from({ length: 13 }, (_, i) => String(r[i] || "").trim()),
+    key = a[5].toUpperCase(),
+    // JSON exportado traz a disciplina de cada questão; se ela existir
+    // aqui, vale ela, senão vale a disciplina selecionada na tela.
+    own = a[9] ? names().findIndex((n) => norm(n) == norm(a[9])) : -1;
   return {
-    d: s,
+    d: own >= 0 ? own : s,
     id: id(),
     text: a[0],
     opts: a.slice(1, 5),
@@ -657,7 +660,18 @@ function make(r, s) {
       ) ||
       a[8] ||
       "Média",
+    fav: a[10] == "1",
+    off: a[11] == "1",
+    prof: a[12],
   };
+}
+function seenByDiscipline() {
+  let seen = new Map();
+  for (let q of X.q) {
+    if (!seen.has(q.d)) seen.set(q.d, new Set());
+    seen.get(q.d).add(norm(q.text));
+  }
+  return seen;
 }
 function check(q) {
   return !q.text || q.opts.some((x) => !x)
@@ -669,19 +683,21 @@ function check(q) {
 function review(data, offset = 0) {
   rows = data.filter((r) => r.some(Boolean));
   let s = +val("sub"),
-    seen = new Set(X.q.filter((q) => q.d == s).map((q) => norm(q.text))),
+    seen = seenByDiscipline(),
     count = 0;
   let html = rows
     .map((r, i) => {
       let q = make(r, s),
         k = norm(q.text),
-        err = check(q) || (seen.has(k) ? "Duplicada" : "");
+        dup = seen.get(q.d)?.has(k),
+        err = check(q) || (dup ? "Duplicada" : "");
       if (!err) {
         count++;
-        seen.add(k);
+        if (!seen.has(q.d)) seen.set(q.d, new Set());
+        seen.get(q.d).add(k);
       }
       if (i < offset || i >= offset + 25) return "";
-      return `<details class=box><summary>${i + 1}. ${esc(q.text)} · <b>${err || "Pronta"}</b></summary>${["Questão", "A", "B", "C", "D", "Gabarito (A–D)", "Comentário", "Assunto", "Dificuldade"].map((x, j) => F("r" + i + "_" + j, x, r[j], "text", `onchange="rows[${i}][${j}]=this.value"`)).join("")}</details>`;
+      return `<details class=box><summary>${i + 1}. ${esc(q.text)} · ${esc(names()[q.d] || "")} · <b>${err || "Pronta"}</b></summary>${["Questão", "A", "B", "C", "D", "Gabarito (A–D)", "Comentário", "Assunto", "Dificuldade"].map((x, j) => F("r" + i + "_" + j, x, r[j], "text", `onchange="rows[${i}][${j}]=this.value"`)).join("")}</details>`;
     })
     .join("");
   $("section").innerHTML =
@@ -700,24 +716,30 @@ function review(data, offset = 0) {
 }
 function commit(quiz = false) {
   let s = +val("sub"),
-    seen = new Set(X.q.filter((q) => q.d == s).map((q) => norm(q.text))),
+    seen = seenByDiscipline(),
     list = [],
     rest = [];
   for (let r of rows) {
     let q = make(r, s),
       k = norm(q.text);
-    if (check(q) || seen.has(k)) rest.push(r);
+    if (check(q) || seen.get(q.d)?.has(k)) rest.push(r);
     else {
-      seen.add(k);
+      if (!seen.has(q.d)) seen.set(q.d, new Set());
+      seen.get(q.d).add(k);
       list.push(q);
     }
   }
   if (!list.length) return review(rows);
+  let disciplinas = [...new Set(list.map((q) => q.d))],
+    destino =
+      disciplinas.length == 1
+        ? names()[disciplinas[0]]
+        : disciplinas.length + " disciplinas";
   let aviso =
     "Importar " +
     list.length +
     " questões em " +
-    names()[s] +
+    destino +
     (quiz ? " e começar o quiz com elas" : "") +
     "?" +
     (quiz && rest.length
@@ -749,6 +771,7 @@ function bank() {
         P("Nova questão", "editQ()", "plus") +
         B("Importar questões em massa", "go(5,d)") +
         B("Exportar CSV", "exportQ()") +
+        B("Exportar JSON", "exportJSON()") +
         (page == 6 ? P("Revisar erros", 'go(3,d);$("#mode").value=3') : ""),
     ) +
     box(
@@ -898,6 +921,39 @@ function exportQ() {
   );
   link.download = "questoes.csv";
   link.click();
+}
+function exportJSON() {
+  // Mesmo formato da importação: dá para reimportar o arquivo como está,
+  // inclusive com várias disciplinas (cada questão leva a sua).
+  let list = filtered(),
+    data = {
+      ...(d >= 0 ? { disciplina: names()[d] } : {}),
+      questoes: list.map((q) => ({
+        disciplina: names()[q.d],
+        assunto: q.topic || "Geral",
+        dificuldade: q.level || "Média",
+        enunciado: q.text,
+        alternativas: q.opts,
+        correta: q.key,
+        comentario: q.comment || "",
+        ...(q.prof ? { professor: q.prof } : {}),
+        ...(q.fav ? { favorita: true } : {}),
+        ...(q.off ? { desativada: true } : {}),
+      })),
+    },
+    slug = (d >= 0 ? names()[d] : "todas-as-disciplinas")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
+    link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+  );
+  link.download = "questoes-" + slug + ".json";
+  link.click();
+  msg(list.length + " questões exportadas em JSON.");
 }
 function editQ(i = -1, copy = false) {
   let q = X.q[i] || {};
