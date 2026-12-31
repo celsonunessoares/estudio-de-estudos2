@@ -88,14 +88,47 @@ def headers(r):
             "Cache-Control": "private,no-store",
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "SAMEORIGIN",
+            "Referrer-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Content-Security-Policy": (
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                "connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; "
+                "form-action 'self'; object-src 'none'"
+            ),
         }
     )
+    if os.getenv("HTTPS") == "1":
+        r.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return r
 
 
 @app.get("/")
 def home():
     return app.send_static_file("index.html")
+
+
+# Limite de tentativas: 5 erros em 15 min bloqueiam por 15 min (por IP+e-mail).
+_attempts = {}
+
+
+def _attempt_key(email=""):
+    return (request.remote_addr or "?", email)
+
+
+def _blocked(email=""):
+    now = time.time()
+    hits = [t for t in _attempts.get(_attempt_key(email), []) if now - t < 900]
+    _attempts[_attempt_key(email)] = hits
+    return len(hits) >= 5
+
+
+def _fail(email=""):
+    _attempts.setdefault(_attempt_key(email), []).append(time.time())
+
+
+def _succeed(email=""):
+    _attempts.pop(_attempt_key(email), None)
 
 
 def require_admin():
@@ -114,8 +147,8 @@ def clean_user(data, require_password=True):
         return None, "Informe um e-mail válido."
     if len(re.sub(r"\D", "", phone)) < 8:
         return None, "Informe um telefone válido com DDD."
-    if require_password and len(pw) < 6:
-        return None, "A senha precisa ter pelo menos 6 caracteres."
+    if require_password and len(pw) < 8:
+        return None, "A senha precisa ter pelo menos 8 caracteres."
     return {"name": name, "email": email, "phone": phone, "pw": pw}, None
 
 
@@ -123,8 +156,11 @@ def clean_user(data, require_password=True):
 def register():
     """Solicitação de acesso: nasce pendente até o administrador liberar."""
     time.sleep(0.4)
+    if _blocked():
+        return jsonify(erro="Muitas tentativas. Aguarde alguns minutos e tente de novo."), 429
     user, erro = clean_user(request.json or {})
     if erro:
+        _fail()
         return jsonify(erro=erro), 400
     try:
         with db() as c:
@@ -152,8 +188,11 @@ def login():
     data = request.json or {}
     email = str(data.get("email") or "").strip().lower()
     pw = str(data.get("pw") or "")
+    if _blocked(email):
+        return jsonify(erro="Muitas tentativas. Aguarde alguns minutos e tente de novo."), 429
     # Administrador: e-mail em branco (ou "admin") + a senha pessoal atual.
     if email in ("", "admin") and check_password_hash(password, pw):
+        _succeed(email)
         session.clear()
         session.permanent = True
         session.update(ok=True, role="admin", name="Administrador", email="")
@@ -163,6 +202,7 @@ def login():
             "select id,name,email,password,status from users where email=?", (email,)
         ).fetchone()
     if not row or not check_password_hash(row[3], pw):
+        _fail(email)
         return jsonify(erro="E-mail ou senha incorretos."), 401
     if row[4] != "approved":
         msg = {
@@ -171,6 +211,7 @@ def login():
             "disabled": "Seu acesso foi desativado. Fale com o administrador.",
         }.get(row[4], "Acesso não liberado.")
         return jsonify(erro=msg), 403
+    _succeed(email)
     session.clear()
     session.permanent = True
     session.update(ok=True, role="user", uid=row[0], name=row[1], email=row[2])
@@ -219,6 +260,12 @@ def mystate():
     with db() as c:
         if request.method == "POST":
             x = request.json
+            data = x.get("data") or {}
+            history = data.get("history") or []
+            if len(history) > 1000 or any(
+                len(r.get("items") or []) > 300 for r in history if isinstance(r, dict)
+            ):
+                abort(413)
             my_overlay(c, uid)
             if not c.execute(
                 "update user_state set data=?,rev=rev+1 where uid=? and rev=?",
@@ -360,8 +407,8 @@ def admin_update_user(uid):
     status = data.get("status", "pending")
     if status not in ("pending", "approved", "rejected", "disabled"):
         return jsonify(erro="Situação inválida."), 400
-    if user["pw"] and len(user["pw"]) < 6:
-        return jsonify(erro="A nova senha precisa ter pelo menos 6 caracteres."), 400
+    if user["pw"] and len(user["pw"]) < 8:
+        return jsonify(erro="A nova senha precisa ter pelo menos 8 caracteres."), 400
     try:
         with db() as c:
             if not c.execute("select 1 from users where id=?", (uid,)).fetchone():

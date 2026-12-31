@@ -7,13 +7,9 @@ from urllib.parse import urlsplit
 BUCKET = os.getenv("R2_BUCKET_NAME", "").strip()
 ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
 SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
-# O endpoint fixo só entra como reserva quando o R2 está configurado;
-# sem as outras variáveis, o site roda local sem R2 (como diz o README).
-ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip() or (
-    "https://3a6d61117ebd4f396c95cd46c3f12bd9.r2.cloudflarestorage.com"
-    if BUCKET and ACCESS_KEY_ID and SECRET_ACCESS_KEY
-    else ""
-)
+# Sem as variáveis do R2, o site roda local sem R2 (como diz o README).
+# Nenhum identificador de conta fica fixo no código.
+ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip()
 
 R2_SETTINGS = {
     "R2_BUCKET_NAME": BUCKET,

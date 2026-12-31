@@ -177,7 +177,7 @@ function authScreen(mode = "login") {
       : F("name", "Nome completo", "", "text", 'required autocomplete="name"') +
         F("email", "E-mail", "", "email", "required autocomplete=\"email\"") +
         F("phone", "Telefone (com DDD)", "", "tel", 'required autocomplete="tel" placeholder="(86) 99999-9999"') +
-        F("pw", "Crie uma senha", "", "password", 'required minlength=6 autocomplete="new-password"') +
+        F("pw", "Crie uma senha", "", "password", 'required minlength=8 autocomplete="new-password"') +
         `<button class=primary>Solicitar acesso</button><p class=muted>Seu cadastro fica pendente até o administrador liberar. Depois é só entrar com seu e-mail e senha.</p>`) +
     `<p id=authError class=auth-error hidden></p></form></section>`;
   $("form").onsubmit = async (e) => {
