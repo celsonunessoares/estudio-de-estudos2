@@ -166,7 +166,7 @@ function authScreen(mode = "login") {
   let login = mode == "login";
   A.innerHTML =
     `<section class=landing><div class=pitch>${brand}` +
-    `<h1>Questões, materiais e revisão em um só lugar.</h1>` +
+    `<h1>Questões de Direito, materiais e revisão em um só lugar.</h1>` +
     `<p>Entre ou solicite seu acesso.</p></div>` +
     `<form class="box login"><h2>${login ? "Entrar" : "Solicitar acesso"}</h2>` +
     `<div class=row>${B("Entrar", "authScreen('login')", "", login ? "on" : "")}${B("Solicitar acesso", "authScreen('register')", "", login ? "" : "on")}</div><br>` +

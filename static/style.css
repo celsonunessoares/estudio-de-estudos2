@@ -2,13 +2,14 @@
   box-sizing: border-box;
 }
 body {
-  --bg: #f6f8fc;
+  --bg: #faf7f2;
   --paper: white;
-  --fg: #192540;
-  --sub: #63708a;
-  --line: #e3e8f1;
-  --soft: #edf1ff;
-  --blue: #465de5;
+  --fg: #2a1a20;
+  --sub: #7a6a70;
+  --line: #eadfd2;
+  --soft: #f7ecec;
+  --blue: #6b1029;
+  --gold: #c9a84c;
   margin: 0;
   background: var(--bg);
   color: var(--fg);
@@ -18,13 +19,14 @@ body {
     sans-serif;
 }
 body.dark {
-  --bg: #101624;
-  --paper: #192238;
-  --fg: #f0f4ff;
-  --sub: #acbad3;
-  --line: #32405b;
-  --soft: #27355b;
-  --blue: #94a8ff;
+  --bg: #1a0e13;
+  --paper: #2a1620;
+  --fg: #f7efe8;
+  --sub: #c9b3ba;
+  --line: #4a2a36;
+  --soft: #3d1c28;
+  --blue: #e8b4c4;
+  --gold: #c9a84c;
   color-scheme: dark;
 }
 button,
@@ -59,12 +61,12 @@ a:hover,
   color: var(--blue);
 }
 .primary {
-  background: #465de5;
+  background: #6b1029;
   color: white;
   border-color: transparent;
 }
 .primary:hover {
-  background: #3144bf;
+  background: #520c1f;
   color: white;
 }
 .plain,
@@ -114,7 +116,7 @@ aside small {
   margin: 0 9px 32px;
 }
 .brand svg {
-  background: #465de5;
+  background: #6b1029;
   border-radius: 12px;
   color: white;
   padding: 7px;
@@ -670,7 +672,7 @@ footer {
   width: 100%;
   max-width: 34px;
   border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, #7b5ce0, #465de5);
+  background: linear-gradient(180deg, #8a1a3a, #6b1029);
 }
 .search {
   width: 210px;
@@ -723,7 +725,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 ::selection {
-  background: #465de5;
+  background: #6b1029;
   color: #fff;
 }
 /* Foco visível pra teclado e acessibilidade */
@@ -747,10 +749,10 @@ a:active {
   transform: scale(0.98);
 }
 .primary {
-  box-shadow: 0 4px 14px #465de540;
+  box-shadow: 0 4px 14px #6b102940;
 }
 .primary:hover {
-  box-shadow: 0 6px 20px #465de555;
+  box-shadow: 0 6px 20px #6b102955;
 }
 /* Cartões com profundidade suave */
 .box {
@@ -937,3 +939,13 @@ header {
     max-width: none;
   }
 }
+
+/* Identidade jurídica: bordô + dourado, títulos serifados acadêmicos */
+h1, h2, .pitch h1, .hero h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: .01em; }
+.hero { border-top: 3px solid var(--gold); }
+.box { border-color: var(--line); }
+aside button.on, aside button:hover { box-shadow: inset 3px 0 0 var(--gold); }
+.bar i { background: linear-gradient(90deg, #6b1029, var(--gold)); }
+.landing .pitch h1 { color: var(--blue); }
+body.dark .landing .pitch h1 { color: var(--fg); }
+::selection { background: #c9a84c55; }
