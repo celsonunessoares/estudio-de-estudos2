@@ -30,6 +30,10 @@ with db() as c:
     c.execute(
         "create table if not exists studio(id integer primary key,secret,password,rev,state)"
     )
+    # Progresso individual de cada usuário (histórico, favoritos, meta).
+    c.execute(
+        "create table if not exists user_state(uid integer primary key,rev integer not null default 0,data text not null)"
+    )
     # Usuários liberados pelo administrador; todos acessam o mesmo conteúdo.
     c.execute(
         """create table if not exists users(
@@ -183,38 +187,90 @@ def me():
     )
 
 
+
+def my_overlay(c, uid):
+    row = c.execute("select rev,data from user_state where uid=?", (uid,)).fetchone()
+    if row:
+        return row[0], json.loads(row[1])
+    # Primeira vez: aproveita o histórico já carimbado com este usuário.
+    state_row = c.execute("select state from studio").fetchone()
+    state = json.loads(state_row[0]) if state_row and state_row[0] != "null" else {}
+    history = [
+        r for r in state.get("history", []) if r.get("uid", 0) == uid
+    ]
+    data = {
+        "history": history,
+        "run": None,
+        "favQ": [q["id"] for q in state.get("q", []) if q.get("fav")] if uid == 0 else [],
+        "favF": [f["key"] for f in state.get("files", []) if f.get("fav")] if uid == 0 else [],
+        "goal": state.get("goal", 10),
+    }
+    c.execute(
+        "insert into user_state(uid,rev,data) values(?,0,?)",
+        (uid, json.dumps(data, ensure_ascii=False)),
+    )
+    c.commit()
+    return 0, data
+
+
+@app.route("/mystate", methods=["GET", "POST"])
+def mystate():
+    uid = session.get("uid", 0) if session.get("role") == "user" else 0
+    with db() as c:
+        if request.method == "POST":
+            x = request.json
+            my_overlay(c, uid)
+            if not c.execute(
+                "update user_state set data=?,rev=rev+1 where uid=? and rev=?",
+                (json.dumps(x["data"], ensure_ascii=False), uid, x["rev"]),
+            ).rowcount:
+                abort(409)
+            c.commit()
+            storage.salvar_db_no_r2(db_path)
+            return jsonify(x["rev"] + 1)
+        rev, data = my_overlay(c, uid)
+        return jsonify(rev=rev, data=data)
+
 @app.get("/ranking")
 def ranking():
-    """Acertos/erros por usuário, a partir do histórico de quizzes."""
+    """Acertos/erros por usuário; period=all|week|month."""
+    period = request.args.get("period", "all")
+    now = time.time() * 1000
+    since = {"week": now - 7 * 864e5, "month": now - 30 * 864e5}.get(period, 0)
     with db() as c:
-        row = c.execute("select state from studio").fetchone()
         users = c.execute(
             "select id,name from users where status='approved'"
         ).fetchall()
-    state = json.loads(row[0]) if row and row[0] != "null" else {}
-    now = time.time() * 1000
-    week = 7 * 864e5
+        overlays = {
+            uid: json.loads(data)
+            for uid, data in c.execute("select uid,data from user_state")
+        }
+        state_row = c.execute("select state from studio").fetchone()
+    state = json.loads(state_row[0]) if state_row and state_row[0] != "null" else {}
     stats = {0: {"uid": 0, "name": "Administrador"}}
     for uid, name in users:
         stats[uid] = {"uid": uid, "name": name}
-    for run in state.get("history", []):
-        uid = run.get("uid", 0)
-        entry = stats.setdefault(
-            uid, {"uid": uid, "name": run.get("uname") or "Usuário"}
-        )
-        date = run.get("date", 0)
-        for item in run.get("items", []):
-            if item.get("answer") is None:
-                continue
-            ok = item["answer"] == item.get("q", {}).get("key")
-            entry["ok" if ok else "bad"] = entry.get("ok" if ok else "bad", 0) + 1
-            if date >= now - week:
-                k = "week_ok" if ok else "week_bad"
-            elif date >= now - 2 * week:
-                k = "prev_ok" if ok else "prev_bad"
-            else:
-                continue
-            entry[k] = entry.get(k, 0) + 1
+    week = 7 * 864e5
+    for uid, entry in stats.items():
+        if uid in overlays:
+            history = overlays[uid].get("history", [])
+        else:
+            history = [r for r in state.get("history", []) if r.get("uid", 0) == uid]
+        for run in history:
+            date = run.get("date", 0)
+            for item in run.get("items", []):
+                if item.get("answer") is None:
+                    continue
+                ok = item["answer"] == item.get("q", {}).get("key")
+                if date >= since:
+                    entry["ok" if ok else "bad"] = entry.get("ok" if ok else "bad", 0) + 1
+                if date >= now - week:
+                    k = "week_ok" if ok else "week_bad"
+                elif date >= now - 2 * week:
+                    k = "prev_ok" if ok else "prev_bad"
+                else:
+                    continue
+                entry[k] = entry.get(k, 0) + 1
     out = []
     for e in stats.values():
         ok, bad = e.get("ok", 0), e.get("bad", 0)

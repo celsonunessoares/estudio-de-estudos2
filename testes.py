@@ -158,6 +158,12 @@ _rank = c.get("/ranking").json
 assert _rank[0]["name"] == "Administrador" and _rank[0]["ok"] == 13
 assert _rank[0]["bad"] == 7 and _rank[0]["pct"] == 65
 assert _rank[0]["evolution"] == 30  # 80% na semana atual x 50% na anterior
+assert c.get("/ranking?period=week").json[0]["ok"] == 8
+# Progresso individual: meta/histórico do admin não mistura com o de ninguém
+_meu = c.get("/mystate").json
+assert _meu["data"]["history"], "admin herda o histórico antigo"
+assert post("mystate", json=dict(rev=_meu["rev"], data={**_meu["data"], "goal": 25})).status_code == 200
+assert c.get("/mystate").json["data"]["goal"] == 25
 post("logout")
 assert c.get("/f/" + k).status_code == 401
 print("Testes do servidor concluídos.")

@@ -686,3 +686,16 @@ footer {
     gap: 3px;
   }
 }
+.medal {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.medal span {
+  font-size: 34px;
+}
+.medal.locked {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
