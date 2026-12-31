@@ -29,11 +29,12 @@ out = io.BytesIO()
 doc.save(out)
 assert "123" in file("extract", "x.docx", out.getvalue())
 wb = openpyxl.load_workbook(io.BytesIO(c.get("/modelo").data))
-wb.active.append(["Teste", "a", "b", "c", "d", "A"])
+wb.active.append(["Teste", "a", "b", "c", "d", "e", "E"])
 out = io.BytesIO()
 wb.save(out)
-assert file("extract", "x.xlsx", out.getvalue())[0][5] == "A"
-assert file("extract", "x.csv", b"Q;A;B;C;D;G\nTeste;a;b;c;d;A")[0][5] == "A"
+assert file("extract", "x.xlsx", out.getvalue())[0][6] == "E"
+linha = file("extract", "x.csv", b"Q;A;B;C;D;G\nTeste;a;b;c;d;A")[0]
+assert linha[5] == "" and linha[6] == "A"  # CSV antigo, sem coluna E, continua valendo
 banco = {
     "disciplina": "Teoria do Crime",
     "questoes": [
@@ -57,16 +58,16 @@ banco = {
 }
 r = file("extract", "questoes.json", json.dumps(banco).encode())
 assert r["disciplina"] == "Teoria do Crime" and len(r["questoes"]) == 3
-assert r["questoes"][0][5] == "C" and r["questoes"][0][7] == "Fato típico"
-assert "Fonte: Aula 01" in r["questoes"][0][6] and "Tags: revisão, prova" in r["questoes"][0][6]
-assert r["questoes"][1][2] == "Antijuridicidade" and r["questoes"][1][5] == "B"
-assert r["questoes"][2][5] == ""  # incompleta vai para a prévia, sem bloquear as demais
+assert r["questoes"][0][6] == "C" and r["questoes"][0][8] == "Fato típico"
+assert "Fonte: Aula 01" in r["questoes"][0][7] and "Tags: revisão, prova" in r["questoes"][0][7]
+assert r["questoes"][1][2] == "Antijuridicidade" and r["questoes"][1][6] == "B"
+assert r["questoes"][2][6] == ""  # incompleta vai para a prévia, sem bloquear as demais
 r = file("extract", "lista.json", json.dumps(banco["questoes"][:1]).encode())
-assert r["questoes"][0][5] == "C"
+assert r["questoes"][0][6] == "C"
 assert post("extract", {"file": (io.BytesIO(b"{quebrado"), "x.json")}).status_code == 400
 assert post("extract", {"file": (io.BytesIO(b"42"), "x.json")}).status_code == 400
 modelo = json.loads(c.get("/modelo.json").data)
-assert file("extract", "modelo.json", json.dumps(modelo).encode())["questoes"][0][5] == "C"
+assert file("extract", "modelo.json", json.dumps(modelo).encode())["questoes"][0][6] == "C"
 # Exportação reimportável: várias disciplinas, favorita, desativada e professor
 exportado = {
     "questoes": [
@@ -75,8 +76,8 @@ exportado = {
     ]
 }
 r = file("extract", "exportado.json", json.dumps(exportado).encode())["questoes"]
-assert r[0][9] == "Teoria do Crime" and r[0][10] == "1" and r[0][12] == "Jefferson"
-assert r[1][9] == "Constitucional" and r[1][11] == "1"
+assert r[0][10] == "Teoria do Crime" and r[0][11] == "1" and r[0][13] == "Jefferson"
+assert r[1][10] == "Constitucional" and r[1][12] == "1"
 a = pymupdf.open()
 p = a.new_page()
 p.insert_text((50, 100), "Teste de leitura 123", fontsize=24)
@@ -99,6 +100,11 @@ x = dict(
 assert post("state", json=dict(rev=0, data=x)).json == 1
 assert post("state", json=dict(rev=0, data=x)).status_code == 409
 assert file("restore", "backup.zip", c.get("/backup").data) == x
+# Cinco alternativas (A-E) no JSON, com gabarito na E
+cinco = [{"enunciado": "Q5", "alternativas": ["a", "b", "c", "d", "e"], "correta": 4}]
+r = file("extract", "cinco.json", json.dumps(cinco).encode())["questoes"][0]
+assert r[5] == "e" and r[6] == "E"
 post("logout")
 assert c.get("/f/" + k).status_code == 401
 print("Testes do servidor concluídos.")
+

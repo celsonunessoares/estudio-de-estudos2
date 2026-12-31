@@ -535,13 +535,13 @@ function note(i = X.notes.length) {
   );
 }
 const levels = ["Fácil", "Média", "Difícil"],
-  letters = "ABCD",
+  letters = "ABCDE",
   norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
 function parse(s) {
   s = s.replace(/\r/g, "");
   let [body, g = ""] = s.split(/^\s*GABARITO\s*:?\s*/im),
     keys = {};
-  for (let m of g.matchAll(/(\d+)\s*[-.):]\s*([A-D])\b/gi)) keys[m[1]] = m[2];
+  for (let m of g.matchAll(/(\d+)\s*[-.):]\s*([A-E])\b/gi)) keys[m[1]] = m[2];
   return body
     .trim()
     .split(/(?=^\s*\d+[.)]\s+)/m)
@@ -556,23 +556,23 @@ function parse(s) {
       for (let line of t.replace(/^\d+[.)]\s+/, "").split("\n")) {
         let m = line
           .trim()
-          .match(/^(?:([A-D])\s*[.)-]|(RESPOSTA|COMENT[ÁA]RIO)\s*:)\s*(.*)/i);
+          .match(/^(?:([A-E])\s*[.)-]|(RESPOSTA|COMENT[ÁA]RIO)\s*:)\s*(.*)/i);
         if (m) {
           last = m[1]
             ? letters.indexOf(m[1].toUpperCase()) + 1
             : /resp/i.test(m[2])
-              ? 5
-              : 6;
+              ? 6
+              : 7;
           if (r[last]) conflict = true;
           r[last] = m[3];
         } else r[last] = (r[last] + " " + line).trim();
       }
       let separate = keys[num?.[1]];
-      r[5] =
+      r[6] =
         conflict ||
-        (separate && r[5] && separate.toUpperCase() != r[5].toUpperCase())
+        (separate && r[6] && separate.toUpperCase() != r[6].toUpperCase())
           ? ""
-          : r[5] || separate || "";
+          : r[6] || separate || "";
       return r;
     });
 }
@@ -590,7 +590,7 @@ function imports() {
         P("Conferir questões", "conferir()"),
     ) + "<section></section>";
   $("#raw").placeholder =
-    "1. Enunciado\nA) ...\nB) ...\nC) ...\nD) ...\nRESPOSTA: B\nCOMENTÁRIO: ...";
+    "1. Enunciado\nA) ...\nB) ...\nC) ...\nD) ...\nE) ... (opcional)\nRESPOSTA: B\nCOMENTÁRIO: ...";
   $("#raw").style.height = "230px";
 }
 function showExtracted(v) {
@@ -641,28 +641,32 @@ async function conferir() {
   }
 }
 function make(r, s) {
-  let a = Array.from({ length: 13 }, (_, i) => String(r[i] || "").trim()),
-    key = a[5].toUpperCase(),
+  // Colunas: enunciado, A-E (E opcional), gabarito, comentário, assunto,
+  // dificuldade, disciplina, favorita, desativada, professor.
+  let a = Array.from({ length: 14 }, (_, i) => String(r[i] || "").trim()),
+    key = a[6].toUpperCase(),
+    opts = a.slice(1, 6),
     // JSON exportado traz a disciplina de cada questão; se ela existir
     // aqui, vale ela, senão vale a disciplina selecionada na tela.
-    own = a[9] ? names().findIndex((n) => norm(n) == norm(a[9])) : -1;
+    own = a[10] ? names().findIndex((n) => norm(n) == norm(a[10])) : -1;
+  if (!opts[4]) opts = opts.slice(0, 4);
   return {
     d: own >= 0 ? own : s,
     id: id(),
     text: a[0],
-    opts: a.slice(1, 5),
-    key: /^[A-D]$/.test(key) ? letters.indexOf(key) : -1,
-    comment: a[6],
-    topic: a[7] || $("#topic")?.value.trim() || "Geral",
+    opts,
+    key: /^[A-E]$/.test(key) ? letters.indexOf(key) : -1,
+    comment: a[7],
+    topic: a[8] || $("#topic")?.value.trim() || "Geral",
     level:
       levels.find(
-        (l) => l.localeCompare(a[8], "pt", { sensitivity: "base" }) === 0,
+        (l) => l.localeCompare(a[9], "pt", { sensitivity: "base" }) === 0,
       ) ||
-      a[8] ||
+      a[9] ||
       "Média",
-    fav: a[10] == "1",
-    off: a[11] == "1",
-    prof: a[12],
+    fav: a[11] == "1",
+    off: a[12] == "1",
+    prof: a[13],
   };
 }
 function seenByDiscipline() {
@@ -674,9 +678,9 @@ function seenByDiscipline() {
   return seen;
 }
 function check(q) {
-  return !q.text || q.opts.some((x) => !x)
+  return !q.text || q.opts.slice(0, 4).some((x) => !x)
     ? "Incompleta"
-    : q.key < 0
+    : q.key < 0 || q.key >= q.opts.length
       ? "Revisar gabarito"
       : "";
 }
@@ -697,7 +701,7 @@ function review(data, offset = 0) {
         seen.get(q.d).add(k);
       }
       if (i < offset || i >= offset + 25) return "";
-      return `<details class=box><summary>${i + 1}. ${esc(q.text)} · ${esc(names()[q.d] || "")} · <b>${err || "Pronta"}</b></summary>${["Questão", "A", "B", "C", "D", "Gabarito (A–D)", "Comentário", "Assunto", "Dificuldade"].map((x, j) => F("r" + i + "_" + j, x, r[j], "text", `onchange="rows[${i}][${j}]=this.value"`)).join("")}</details>`;
+      return `<details class=box><summary>${i + 1}. ${esc(q.text)} · ${esc(names()[q.d] || "")} · <b>${err || "Pronta"}</b></summary>${["Questão", "A", "B", "C", "D", "E (opcional)", "Gabarito (A–E)", "Comentário", "Assunto", "Dificuldade"].map((x, j) => F("r" + i + "_" + j, x, r[j], "text", `onchange="rows[${i}][${j}]=this.value"`)).join("")}</details>`;
     })
     .join("");
   $("section").innerHTML =
@@ -891,6 +895,7 @@ function exportQ() {
       ...filtered().map((q) => [
         q.text,
         ...q.opts,
+        ...Array(5 - q.opts.length).fill(""),
         letters[q.key],
         q.comment,
         q.topic,
@@ -965,7 +970,7 @@ function editQ(i = -1, copy = false) {
       sel("level", levels, Math.max(0, levels.indexOf(q.level || "Média"))) +
       T("text", "Enunciado", q.text) +
       `<input id=pic type=file accept="image/jpeg,image/png">${q.pic ? "<label><input type=checkbox id=clear> Remover imagem atual</label>" : ""}` +
-      [...letters].map((l, j) => F("alt" + j, l, q.opts?.[j])).join("") +
+      [...letters].map((l, j) => F("alt" + j, j == 4 ? "E (opcional)" : l, q.opts?.[j])).join("") +
       sel("key", ["Selecione o gabarito", ...letters], (q.key ?? -1) + 1) +
       T("comment", "Comentário", q.comment) +
       (q.report ? F("report", "Erro reportado", q.report) : "") +
@@ -986,7 +991,7 @@ async function saveQ(i, copy, more) {
     q = make(
       [
         val("text"),
-        ...[0, 1, 2, 3].map((j) => val("alt" + j)),
+        ...[0, 1, 2, 3, 4].map((j) => val("alt" + j)),
         letters[+val("key") - 1],
         val("comment"),
         val("topic"),
@@ -996,6 +1001,8 @@ async function saveQ(i, copy, more) {
     );
   if (check(q)) return alert(check(q));
   q.prof = val("prof");
+  q.fav = old.fav || false;
+  q.off = old.off || false;
   q.report = $("#report")?.value;
   q.pic = $("#clear")?.checked ? null : old.pic;
   let f = $("#pic").files[0];
@@ -1122,7 +1129,9 @@ function begin(list, mode, limit, shuffle) {
     time: 0,
     items: list.map((q) => ({
       q: structuredClone(q),
-      order: shuffle ? mix([0, 1, 2, 3]) : [0, 1, 2, 3],
+      order: shuffle
+        ? mix(q.opts.map((_, i) => i))
+        : q.opts.map((_, i) => i),
     })),
   };
   resume();
@@ -1204,7 +1213,7 @@ function skip() {
 }
 function pick(j) {
   let a = X.run.items[X.run.pos];
-  if (a.answer == null) {
+  if (a.answer == null && j < a.order.length) {
     a.pick = a.order[j];
     save();
     quiz();
@@ -1218,7 +1227,7 @@ function answer() {
   quiz();
 }
 document.onkeydown = (e) => {
-  if (timer && !e.ctrlKey && !e.metaKey && /^[abcd]$/i.test(e.key))
+  if (timer && !e.ctrlKey && !e.metaKey && /^[abcde]$/i.test(e.key))
     pick(letters.indexOf(e.key.toUpperCase()));
 };
 function finish(auto = false) {

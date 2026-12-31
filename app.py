@@ -224,6 +224,7 @@ cols = [
     "B",
     "C",
     "D",
+    "E",
     "Gabarito",
     "Comentário",
     "Assunto",
@@ -256,8 +257,8 @@ def json_rows(data):
 
     Aceita {"disciplina": ..., "questoes": [...]}, uma lista pura de
     questões ou uma única questão. Em cada questão: enunciado,
-    alternativas (lista ou objeto A-D), correta (índice 0-3 ou letra
-    A-D), comentario, assunto e dificuldade. fonte e tags, quando
+    alternativas (lista ou objeto A-E, a 5ª é opcional), correta
+    (índice 0-4 ou letra A-E), comentario, assunto e dificuldade. fonte e tags, quando
     presentes, são acrescentados ao comentário, pois a questão salva
     não tem campos próprios para eles. Questões incompletas viram
     linhas da prévia para correção, sem bloquear as demais. As colunas
@@ -293,26 +294,26 @@ def json_rows(data):
         alts = _pick(q, "alternativas", "opcoes", "options", "opts")
         if isinstance(alts, dict):
             by_letter = {_norm_key(k): v for k, v in alts.items()}
-            opts = [_text(by_letter.get(l)) for l in "abcd"]
+            opts = [_text(by_letter.get(l)) for l in "abcde"]
         elif isinstance(alts, list):
-            opts = [_text(a) for a in alts[:4]]
-            opts += [""] * (4 - len(opts))
+            opts = [_text(a) for a in alts[:5]]
+            opts += [""] * (5 - len(opts))
         else:
-            opts = [_text(q.get(l)) for l in "abcd"]
+            opts = [_text(q.get(l)) for l in "abcde"]
         key = _pick(q, "correta", "gabarito", "resposta", "key", "answer")
         letter = ""
         if isinstance(key, bool):
             letter = ""
-        elif isinstance(key, (int, float)) and float(key).is_integer() and 0 <= key <= 3:
-            letter = "ABCD"[int(key)]
+        elif isinstance(key, (int, float)) and float(key).is_integer() and 0 <= key <= 4:
+            letter = "ABCDE"[int(key)]
         elif isinstance(key, str):
             k = key.strip().upper()
-            if re.fullmatch(r"[A-D]", k):
+            if re.fullmatch(r"[A-E]", k):
                 letter = k
-            elif re.fullmatch(r"[0-3]", k):
-                letter = "ABCD"[int(k)]
+            elif re.fullmatch(r"[0-4]", k):
+                letter = "ABCDE"[int(k)]
             elif k in [o.upper() for o in opts if o]:
-                letter = "ABCD"[[o.upper() for o in opts].index(k)]
+                letter = "ABCDE"[[o.upper() for o in opts].index(k)]
         comment = _text(_pick(q, "comentario", "explicacao", "comment", "explanation"))
         fonte = _text(_pick(q, "fonte", "source"))
         tags = _text(_pick(q, "tags", "etiquetas"))
@@ -345,7 +346,7 @@ def json_rows(data):
 def model():
     w = openpyxl.Workbook()
     w.active.append(cols)
-    for a in "ABCDEFGHI":
+    for a in "ABCDEFGHIJ":
         w.active.column_dimensions[a].width = 32
     buf = io.BytesIO()
     w.save(buf)
@@ -452,7 +453,17 @@ def extract():
         rows = csv.reader(
             io.StringIO(s), delimiter=";" if ";" in s.splitlines()[0] else ","
         )
-    return jsonify([[str(v or "") for v in r][:9] for r in rows][1:])
+    rows = [[str(v or "") for v in r] for r in rows]
+    # Planilha antiga (sem a coluna E): Gabarito na 6ª coluna.
+    # Insere a E vazia para alinhar com o formato atual.
+    if (
+        rows
+        and len(rows[0]) > 5
+        and _norm_key(rows[0][5]) != "e"
+        and (_norm_key(rows[0][5]) in ("gabarito", "resposta", "correta") or len(rows[0]) <= 9)
+    ):
+        rows = [rows[0]] + [r[:5] + [""] + r[5:] for r in rows[1:]]
+    return jsonify([r[:10] for r in rows][1:])
 
 
 if __name__ == "__main__":
