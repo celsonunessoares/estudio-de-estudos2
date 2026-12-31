@@ -245,7 +245,7 @@ function shell() {
     (admin
       ? B("Usuários", "go(14)", "users", page == 14 ? "on" : "")
       : "");
-  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
+  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><input id=globalSearch class=search placeholder="Buscar questão, material…" onkeydown="if(event.key=='Enter')searchPage(this.value)"><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
   icons();
 }
 async function logout() {
@@ -282,6 +282,7 @@ function go(i, s = -1) {
     materials,
     usersPage,
     rankingPage,
+    searchPage,
   ][i]();
   icons();
   scrollTo(0, 0);
@@ -327,6 +328,12 @@ function hoje(all, seen, today) {
     box(
       `<h3>${I("rotate-ccw")} Revisar erros</h3><p class=muted>${erros ? erros + (erros == 1 ? " questão errada aguardando revisão" : " questões erradas aguardando revisão") : "Nenhum erro pendente. Bom trabalho!"}</p>` +
         (erros ? P("Revisar agora", "go(3);$('#mode').value=3", "play") : ""),
+    ) +
+    box(
+      `<h3>${I("calendar-clock")} Revisão espaçada</h3><p class=muted>${dueQuestions().size ? dueQuestions().size + " questão(ões) vencida(s) pra rever hoje, no intervalo certo pra fixar." : "Nada vencido hoje. Erros voltam em 1, 3, 7, 15 e 30 dias."}</p>` +
+        (dueQuestions().size
+          ? P("Rever vencidas", "go(3);$('#mode').value=8;countQuiz()", "play")
+          : ""),
     ) +
     box(
       `<h3>${I("sparkles")} Questões inéditas</h3><p class=muted>${ineditas ? ineditas + (ineditas == 1 ? " questão que você ainda não respondeu" : " questões que você ainda não respondeu") : X.q.length ? "Você já respondeu todas as questões do banco" : "Banco vazio: importe questões para começar"}</p>` +
@@ -587,7 +594,13 @@ function note(i = X.notes.length) {
 }
 const levels = ["Fácil", "Média", "Difícil"],
   letters = "ABCDE",
-  norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  norm = (s) =>
+    String(s ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
 function parse(s) {
   s = s.replace(/\r/g, "");
   let [body, g = ""] = s.split(/^\s*GABARITO\s*:?\s*/im),
@@ -1083,8 +1096,28 @@ const modes = [
     "Inéditas",
     "Cronometrado",
     "Geral",
+    "Revisão espaçada",
   ],
   amount = [5, 10, 15, 20, 30, 50, 100, "Todas", "Personalizada"];
+function dueQuestions() {
+  // Intervalos de 1, 3, 7, 15 e 30 dias após o último erro,
+  // avançando a cada acerto posterior.
+  let intervals = [1, 3, 7, 15, 30],
+    byQ = new Map();
+  for (let a of answers()) {
+    if (!byQ.has(a.id)) byQ.set(a.id, []);
+    byQ.get(a.id).push(a);
+  }
+  let due = new Set();
+  for (let [qid, list] of byQ) {
+    let lastWrong = [...list].reverse().find((a) => !a.ok);
+    if (!lastWrong) continue;
+    let corrects = list.filter((a) => a.ok && a.date > lastWrong.date).length,
+      wait = intervals[Math.min(corrects, intervals.length - 1)] * 864e5;
+    if (Date.now() - lastWrong.date >= wait) due.add(qid);
+  }
+  return due;
+}
 function available() {
   let mode = +val("mode"),
     last = latest(),
@@ -1102,6 +1135,7 @@ function available() {
       (mode != 3 || last.get(q.id) === false) &&
       (mode != 4 || q.fav) &&
       (mode != 5 || !last.has(q.id)) &&
+      (mode != 8 || dueQuestions().has(q.id)) &&
       !seen.has(norm(q.text)) &&
       seen.add(norm(q.text)),
   );
@@ -1334,6 +1368,24 @@ function redo(i, wrong) {
     );
 }
 
+function evolutionChart(a) {
+  let days = [];
+  for (let i = 13; i >= 0; i--) {
+    let t = new Date(Date.now() - i * 864e5),
+      list = a.filter((x) => day(x.date) == day(t)),
+      ok = list.filter((x) => x.ok).length;
+    days.push({ label: t.getDate(), total: list.length, pct: pct(ok, list.length) });
+  }
+  return box(
+    "<h3>Evolução · últimos 14 dias</h3>" +
+      `<div class=chart>${days
+        .map(
+          (d) =>
+            `<div class=chart-col title="${d.total} respondidas · ${d.pct}% de acertos"><span>${d.total ? d.pct + "%" : ""}</span><i style="height:${Math.max(d.pct, d.total ? 6 : 2)}%"></i><small>${d.label}</small></div>`,
+        )
+        .join("")}</div><p class=muted>Altura = % de acertos no dia. Passe o dedo/mouse pra ver o total.</p>`,
+  );
+}
 function stats() {
   let a = answers().filter(scope),
     ok = a.filter((x) => x.ok).length,
@@ -1384,6 +1436,7 @@ function stats() {
     box(
       `<h2>${pct(ok, a.length)}% de aproveitamento</h2>${X.q.filter(scope).length} cadastradas · ${a.length} respondidas · ${ok} acertos · ${a.length - ok} erros<p>${streak} dias em sequência · Tempo em quizzes com esta seleção (min:seg) ${clock(h.reduce((n, r) => n + r.time, 0))}</p>Meta de hoje · ${a.filter((x) => day(x.date) == day(Date.now())).length} / ${X.goal}`,
     ) +
+    evolutionChart(a) +
     chart("Por disciplina", (x) => names()[x.d]) +
     chart("Por assunto", (x) => x.topic) +
     chart("Evolução semanal", (x) => {
@@ -1569,6 +1622,28 @@ async function rankingPage() {
   } catch (e) {
     msg(e.message);
   }
+}
+
+function searchPage(term = "") {
+  page = 16;
+  shell();
+  let q = norm(term || "");
+  if (!q) {
+    A.innerHTML = box("<h2>Busca</h2><p>Digite uma palavra-chave no campo de busca, no topo da página.</p>");
+    return;
+  }
+  let qs = X.q.filter((x) => norm([x.text, x.topic, x.comment, ...x.opts].join(" ")).includes(q)),
+    fs = X.files.filter((f) => !f.trash && norm(f.name + " " + (f.meta || []).join(" ")).includes(q)),
+    ns = X.notes.filter((n) => norm(n.text).includes(q));
+  A.innerHTML =
+    `<h1>Resultados para “${esc(term)}”</h1>` +
+    box(`<h3>Questões (${qs.length})</h3>` + (qs.slice(0, 30).map((x) =>
+      `<p><b>${esc(names()[x.d])}</b> · ${esc(x.topic || "")}<br>${esc(x.text)}</p>`).join("") || "<p class=muted>Nenhuma questão encontrada.</p>")) +
+    box(`<h3>Materiais (${fs.length})</h3>` + (fs.map((f) =>
+      `<p><b>${esc(names()[f.d])}</b> · <a href="/f/${esc(f.key)}" download="${esc(f.name)}">${esc(f.name)}</a></p>`).join("") || "<p class=muted>Nenhum material encontrado.</p>")) +
+    box(`<h3>Anotações (${ns.length})</h3>` + (ns.map((n) =>
+      `<p><b>${esc(names()[n.d])}</b></p><pre>${esc(n.text)}</pre>`).join("") || "<p class=muted>Nenhuma anotação encontrada.</p>"));
+  icons();
 }
 
 boot();
