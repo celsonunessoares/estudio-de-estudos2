@@ -692,12 +692,13 @@ function review(data, offset = 0) {
           ? B("Próximas", "review(rows," + (offset + 25) + ")")
           : "") +
         B("Revalidar", "review(rows)") +
-        P("Importar prontas", "commit()"),
+        P("Importar prontas", "commit()") +
+        B("Importar e fazer quiz", "commit(true)", "play"),
     ) +
     html;
   icons();
 }
-function commit() {
+function commit(quiz = false) {
   let s = +val("sub"),
     seen = new Set(X.q.filter((q) => q.d == s).map((q) => norm(q.text))),
     list = [],
@@ -712,12 +713,28 @@ function commit() {
     }
   }
   if (!list.length) return review(rows);
-  if (confirm("Importar " + list.length + " questões em " + names()[s] + "?")) {
+  let aviso =
+    "Importar " +
+    list.length +
+    " questões em " +
+    names()[s] +
+    (quiz ? " e começar o quiz com elas" : "") +
+    "?" +
+    (quiz && rest.length
+      ? " As " + rest.length + " pendentes/duplicadas não serão importadas."
+      : "") +
+    (quiz && X.run ? " O quiz pausado será substituído." : "");
+  if (confirm(aviso)) {
     X.q.push(...list);
     save();
-    if (rest.length) review(rest);
-    else go(4, s);
     msg(list.length + " questões importadas.");
+    if (quiz) {
+      page = 3;
+      d = s;
+      shell();
+      begin(list, 0, 0, false);
+    } else if (rest.length) review(rest);
+    else go(4, s);
   }
 }
 
@@ -957,44 +974,15 @@ const modes = [
     "Geral",
   ],
   amount = [5, 10, 15, 20, 30, 50, 100, "Todas", "Personalizada"];
-function setup() {
-  let topics = [...new Set(X.q.filter(scope).map((q) => q.topic))];
-  A.innerHTML +=
-    (X.run ? box(P("Continuar quiz", "resume()")) : "") +
-    box(
-      "Disciplina" +
-        filterD() +
-        "Modo" +
-        sel("mode", modes, 0, "$('#timefield').hidden=this.value!=6") +
-        "Quantidade" +
-        sel("amount", amount, 1, "$('#custom').hidden=this.value!=8") +
-        `<div hidden id=custom>${F("num", "Quantidade", 10, "number")}</div><div hidden id=timefield>${F("minutes", "Minutos", 30, "number")}</div>` +
-        "Assunto" +
-        sel("topicF", ["Todos", ...topics], 0) +
-        "Dificuldade" +
-        sel("lev", ["Todas", ...levels], 0) +
-        `<label><input type=checkbox id=shuffle> Embaralhar questões</label> <label><input type=checkbox id=alts> Embaralhar alternativas</label><br><br>` +
-        P("Começar quiz", "start()", "play"),
-    );
-}
-function mix(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    let j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-function start() {
+function available() {
   let mode = +val("mode"),
     last = latest(),
     seen = new Set(),
-    n = +val("amount"),
-    limit = mode == 6 ? 60 * +val("minutes") : 0;
-  let topicFilter = +val("topicF")
+    topicFilter = +val("topicF")
       ? $("#topicF").selectedOptions[0].text
       : null,
     levelFilter = levels[val("lev") - 1];
-  let list = X.q.filter(
+  return X.q.filter(
     (q) =>
       !q.off &&
       (mode == 7 || scope(q)) &&
@@ -1006,6 +994,61 @@ function start() {
       !seen.has(norm(q.text)) &&
       seen.add(norm(q.text)),
   );
+}
+function countQuiz() {
+  let n = available().length,
+    a = +val("amount"),
+    want = a == 7 ? n : a == 8 ? +val("num") || 0 : amount[a];
+  $("#avail").textContent = n
+    ? n +
+      (n == 1 ? " questão disponível" : " questões disponíveis") +
+      (want > n ? " · o quiz terá " + n : "")
+    : "Nenhuma questão disponível com esses filtros.";
+  $("#startBtn button").disabled = !n;
+}
+function setup() {
+  let topics = [...new Set(X.q.filter(scope).map((q) => q.topic))];
+  A.innerHTML +=
+    (X.run ? box(P("Continuar quiz", "resume()")) : "") +
+    box(
+      "Disciplina" +
+        filterD() +
+        "Modo" +
+        sel(
+          "mode",
+          modes,
+          0,
+          "$('#timefield').hidden=this.value!=6;countQuiz()",
+        ) +
+        "Quantidade" +
+        sel(
+          "amount",
+          amount,
+          1,
+          "$('#custom').hidden=this.value!=8;countQuiz()",
+        ) +
+        `<div hidden id=custom>${F("num", "Quantidade", 10, "number", 'oninput="countQuiz()"')}</div><div hidden id=timefield>${F("minutes", "Minutos", 30, "number")}</div>` +
+        "Assunto" +
+        sel("topicF", ["Todos", ...topics], 0, "countQuiz()") +
+        "Dificuldade" +
+        sel("lev", ["Todas", ...levels], 0, "countQuiz()") +
+        `<label><input type=checkbox id=shuffle> Embaralhar questões</label> <label><input type=checkbox id=alts> Embaralhar alternativas</label><p id=avail class=muted></p>` +
+        `<span id=startBtn>${P("Começar quiz", "start()", "play")}</span>`,
+    );
+  countQuiz();
+}
+function mix(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function start() {
+  let mode = +val("mode"),
+    n = +val("amount"),
+    limit = mode == 6 ? 60 * +val("minutes") : 0,
+    list = available();
   if (mode == 2 || $("#shuffle").checked) mix(list);
   if ((n == 8 && !(+val("num") >= 1)) || (mode == 6 && !(limit > 0)))
     return msg("Informe um valor positivo.");
