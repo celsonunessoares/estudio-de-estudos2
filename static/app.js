@@ -33,6 +33,7 @@ let X,
   USERS = [],
   MYREV = 0,
   PENDING = 0,
+  NAV = [],
   rev,
   d = -1,
   page = 0,
@@ -281,12 +282,13 @@ function shell() {
     B("Ranking", "go(15)", "trophy", page == 15 ? "on" : "") +
     B("Meu perfil", "go(17)", "circle-user-round", page == 17 ? "on" : "");
   H.innerHTML =
-    `<div class="row head-left"><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b class=head-title>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : page == 17 ? "Meu perfil" : menu[page] || "Disciplina"}</b></div>` +
+    `<div class="row head-left"><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span>${page ? B("", "goBack()", "arrow-left", "plain") : ""}<b class=head-title>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : page == 17 ? "Meu perfil" : menu[page] || "Disciplina"}</b></div>` +
     `<div class="row head-right"><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>` +
-    `<input id=globalSearch class=search placeholder="Buscar…" onkeydown="if(event.key=='Enter')searchPage(this.value)">` +
+    B("", "document.querySelector('header').classList.toggle('searching');$('#globalSearch').focus()", "search", "plain search-toggle") +
+    `<input id=globalSearch class=search placeholder="Buscar questão, material…" onkeydown="if(event.key=='Enter')searchPage(this.value)">` +
     (admin
       ? B(
-          "Administrador" + (PENDING ? ` (${PENDING})` : ""),
+          "Admin" + (PENDING ? ` (${PENDING})` : ""),
           "go(14)",
           "shield-check",
           "admin-chip",
@@ -297,14 +299,20 @@ function shell() {
     `</div>`;
   icons();
 }
+function goBack() {
+  let prev = NAV.pop() || [0, -1];
+  go(prev[0], prev[1], true);
+}
 async function logout() {
   pause();
   await queue;
   await api("logout", {});
   location.reload();
 }
-function go(i, s = -1) {
+function go(i, s = -1, back = false) {
   if (!ADMIN() && [5, 11, 14].includes(i)) i = 0;
+  if (!back && (i != page || s != d)) NAV.push([page, d]);
+  if (NAV.length > 30) NAV.shift();
   pause();
   D.close();
   page = i;
@@ -1680,6 +1688,7 @@ async function rankingPage(period = "all") {
 }
 
 function searchPage(term = "") {
+  if (page != 16) NAV.push([page, d]);
   page = 16;
   shell();
   let q = norm(term || "");
