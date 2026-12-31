@@ -50,7 +50,7 @@ const colors = [
       " ",
     ),
   menu = [
-    "Início",
+    "Hoje",
     "Disciplinas",
     "Materiais",
     "Iniciar Quiz",
@@ -246,14 +246,59 @@ function answers() {
 function latest() {
   return new Map(answers().map((a) => [a.id, a.ok]));
 }
+function hoje(all, seen, today) {
+  let erros = X.q.filter((q) => !q.off && seen.get(q.id) === false).length,
+    ineditas = X.q.filter((q) => !q.off && !seen.has(q.id)).length,
+    week = all.filter((a) => a.date >= Date.now() - 7 * 864e5),
+    byTopic = {};
+  for (let a of week) {
+    let k = a.d + "|" + (a.topic || "Geral");
+    byTopic[k] = byTopic[k] || { d: a.d, topic: a.topic || "Geral", n: 0, ok: 0 };
+    byTopic[k].n++;
+    byTopic[k].ok += a.ok;
+  }
+  let weak = Object.values(byTopic)
+    .filter((t) => t.n >= 3)
+    .sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n)[0];
+  let days = new Set(all.map((a) => day(a.date))),
+    streak = 0;
+  for (
+    let t = Date.now();
+    days.has(day(t)) || (!streak && days.has(day(t - 864e5)));
+    t -= 864e5
+  )
+    if (days.has(day(t))) streak++;
+  let h = new Date().getHours(),
+    hello = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite",
+    meta = Math.min(100, pct(today, X.goal));
+  return (
+    `<section class=hero><h1>${hello} · Revisão do dia</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas${streak > 1 ? ` · ${streak} dias em sequência` : ""}${today >= X.goal ? " · meta batida!" : ""}</p>${bar(meta)}<br>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + B("Importar questões", "go(5)", "file-input"))}</section>` +
+    `<div class="grid hoje">` +
+    box(
+      `<h3>${I("rotate-ccw")} Revisar erros</h3><p class=muted>${erros ? erros + (erros == 1 ? " questão errada aguardando revisão" : " questões erradas aguardando revisão") : "Nenhum erro pendente. Bom trabalho!"}</p>` +
+        (erros ? P("Revisar agora", "go(3);$('#mode').value=3", "play") : ""),
+    ) +
+    box(
+      `<h3>${I("sparkles")} Questões inéditas</h3><p class=muted>${ineditas ? ineditas + (ineditas == 1 ? " questão que você ainda não respondeu" : " questões que você ainda não respondeu") : X.q.length ? "Você já respondeu todas as questões do banco" : "Banco vazio: importe questões para começar"}</p>` +
+        (ineditas
+          ? P("Responder inéditas", "go(3);$('#mode').value=5", "play")
+          : X.q.length
+            ? ""
+            : P("Importar questões", "go(5)", "file-input")),
+    ) +
+    box(
+      `<h3>${I("target")} Assunto pra reforçar</h3><p class=muted>${weak ? `<b>${esc(weak.topic)}</b> · ${esc(names()[weak.d] || "")}<br>${pct(weak.ok, weak.n)}% de acerto nos últimos 7 dias (${weak.ok} de ${weak.n})` : "Responda algumas questões e eu aponto aqui o assunto com menor acerto da semana."}</p>` +
+        (weak ? B("Ver desempenho", "go(8)", "chart-no-axes-combined") : ""),
+    ) +
+    `</div>`
+  );
+}
 function home() {
   let all = answers(),
     seen = latest(),
     today = all.filter((a) => day(a.date) == day(Date.now())).length;
   A.innerHTML =
-    (page
-      ? ""
-      : `<section class=hero><h1>Meu espaço de estudos</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas</p>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + B("Importar questões", "go(5)", "file-input"))}</section>`) +
+    (page ? "" : hoje(all, seen, today)) +
     `<div class=line><h2>Minhas disciplinas</h2>${B("Personalizar", "editD(0)", "sliders-horizontal")}</div><div class=grid>` +
     X.d
       .map((s, i) => {

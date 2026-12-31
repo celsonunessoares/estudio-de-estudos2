@@ -195,6 +195,10 @@ p,
   gap: 17px;
   margin-top: 14px;
 }
+.grid.hoje {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 26px;
+}
 .box,
 dialog {
   background: var(--paper);
