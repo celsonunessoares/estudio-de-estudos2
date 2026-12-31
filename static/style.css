@@ -8,7 +8,7 @@ body {
   --sub: #7a6a70;
   --line: #eadfd2;
   --soft: #f7ecec;
-  --blue: #6b1029;
+  --primary: #6b1029;
   --gold: #c9a84c;
   margin: 0;
   background: var(--bg);
@@ -25,7 +25,7 @@ body.dark {
   --sub: #c9b3ba;
   --line: #4a2a36;
   --soft: #3d1c28;
-  --blue: #e8b4c4;
+  --primary: #e8b4c4;
   --gold: #c9a84c;
   color-scheme: dark;
 }
@@ -58,7 +58,7 @@ button:hover,
 a:hover,
 .on {
   background: var(--soft);
-  color: var(--blue);
+  color: var(--primary);
 }
 .primary {
   background: #6b1029;
@@ -124,7 +124,7 @@ aside small {
   height: 39px;
 }
 .brand span {
-  color: var(--blue);
+  color: var(--primary);
 }
 main {
   margin-left: 238px;
@@ -255,7 +255,7 @@ dialog {
   overflow: hidden;
 }
 .bar i {
-  background: var(--c, var(--blue));
+  background: var(--c, var(--primary));
   height: 100%;
   display: block;
   border-radius: 8px;
@@ -313,7 +313,7 @@ output {
   z-index: 8;
 }
 .drop {
-  border: 2px dashed var(--blue);
+  border: 2px dashed var(--primary);
   padding: 30px;
   background: var(--soft);
   text-align: center;
@@ -564,7 +564,7 @@ body.dark .evo-down {
   color: #ffa4b5;
 }
 input[type="range"] {
-  accent-color: var(--blue);
+  accent-color: var(--primary);
   padding: 0;
   border: 0;
 }
@@ -604,7 +604,7 @@ input[type="range"] {
   align-items: center;
 }
 .features svg {
-  color: var(--blue);
+  color: var(--primary);
 }
 footer {
   display: flex;
@@ -625,7 +625,7 @@ footer {
   font-size: 26px;
 }
 .splash span {
-  color: var(--blue);
+  color: var(--primary);
 }
 .splash img {
   border-radius: 18px;
@@ -730,7 +730,7 @@ body {
 }
 /* Foco visível pra teclado e acessibilidade */
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
   outline-offset: 2px;
 }
 /* Alvos de toque confortáveis */
@@ -774,8 +774,8 @@ aside button {
 }
 aside button.on {
   background: var(--soft);
-  color: var(--blue);
-  box-shadow: inset 3px 0 0 var(--blue);
+  color: var(--primary);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 aside small {
   color: var(--sub);
@@ -801,8 +801,8 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
   outline: none;
 }
 /* Quiz: alternativas grandes e claras */
@@ -811,7 +811,7 @@ textarea:focus {
   line-height: 1.45;
 }
 .option:hover {
-  border-color: var(--blue);
+  border-color: var(--primary);
   transform: translateX(3px);
 }
 /* Barra de progresso animada */
@@ -878,7 +878,7 @@ header {
 }
 .admin-chip {
   background: var(--soft);
-  color: var(--blue);
+  color: var(--primary);
   border-color: transparent;
   font-weight: 700;
   white-space: nowrap;
@@ -946,6 +946,6 @@ h1, h2, .pitch h1, .hero h1 { font-family: Georgia, "Times New Roman", serif; le
 .box { border-color: var(--line); }
 aside button.on, aside button:hover { box-shadow: inset 3px 0 0 var(--gold); }
 .bar i { background: linear-gradient(90deg, #6b1029, var(--gold)); }
-.landing .pitch h1 { color: var(--blue); }
+.landing .pitch h1 { color: var(--primary); }
 body.dark .landing .pitch h1 { color: var(--fg); }
 ::selection { background: #c9a84c55; }
