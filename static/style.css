@@ -710,3 +710,148 @@ body.dark .auth-error {
   background: #4a1622;
   color: #ffa4b5;
 }
+
+/* ===== UI/UX: sistema de design ===== */
+:root {
+  --radius: 14px;
+  --shadow-sm: 0 1px 3px #182a5012;
+  --shadow-md: 0 8px 24px #182a5018;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: #465de5;
+  color: #fff;
+}
+/* Foco visível pra teclado e acessibilidade */
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent);
+  outline-offset: 2px;
+}
+/* Alvos de toque confortáveis */
+button,
+a {
+  min-height: 42px;
+  border-radius: 11px;
+  transition:
+    background 0.18s var(--ease),
+    color 0.18s var(--ease),
+    transform 0.12s var(--ease),
+    box-shadow 0.18s var(--ease);
+}
+button:active,
+a:active {
+  transform: scale(0.98);
+}
+.primary {
+  box-shadow: 0 4px 14px #465de540;
+}
+.primary:hover {
+  box-shadow: 0 6px 20px #465de555;
+}
+/* Cartões com profundidade suave */
+.box {
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+}
+.card {
+  transition:
+    transform 0.22s var(--ease),
+    box-shadow 0.22s var(--ease);
+}
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+/* Menu lateral: item ativo claro */
+aside button {
+  border-radius: 11px;
+  font-weight: 550;
+}
+aside button.on {
+  background: var(--soft);
+  color: var(--blue);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+aside small {
+  color: var(--sub);
+  opacity: 0.75;
+}
+/* Cabeçalho fixo com vidro fosco */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+/* Campos: foco evidente, sem salto de layout */
+input,
+select,
+textarea {
+  border-radius: 11px;
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+  outline: none;
+}
+/* Quiz: alternativas grandes e claras */
+.option {
+  border-radius: 14px;
+  line-height: 1.45;
+}
+.option:hover {
+  border-color: var(--blue);
+  transform: translateX(3px);
+}
+/* Barra de progresso animada */
+.bar i {
+  transition: width 0.5s var(--ease);
+}
+/* Toast legível */
+output {
+  box-shadow: var(--shadow-md);
+  font-weight: 600;
+  max-width: min(92vw, 520px);
+}
+/* Diálogos suaves */
+dialog {
+  border-radius: 20px;
+  box-shadow: var(--shadow-md);
+}
+dialog[open] {
+  animation: rise 0.24s var(--ease);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+}
+/* Entrada suave do conteúdo */
+article > * {
+  animation: fadein 0.3s var(--ease);
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
