@@ -280,7 +280,21 @@ function shell() {
       .join("") +
     B("Ranking", "go(15)", "trophy", page == 15 ? "on" : "") +
     B("Meu perfil", "go(17)", "circle-user-round", page == 17 ? "on" : "");
-  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : page == 17 ? "Meu perfil" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><input id=globalSearch class=search placeholder="Buscar questão, material…" onkeydown="if(event.key=='Enter')searchPage(this.value)"><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
+  H.innerHTML =
+    `<div class="row head-left"><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b class=head-title>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : page == 17 ? "Meu perfil" : menu[page] || "Disciplina"}</b></div>` +
+    `<div class="row head-right"><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>` +
+    `<input id=globalSearch class=search placeholder="Buscar…" onkeydown="if(event.key=='Enter')searchPage(this.value)">` +
+    (admin
+      ? B(
+          "Administrador" + (PENDING ? ` (${PENDING})` : ""),
+          "go(14)",
+          "shield-check",
+          "admin-chip",
+        )
+      : B(ME.name, "go(17)", "circle-user-round", "admin-chip")) +
+    B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain") +
+    B("", "logout()", "log-out", "plain") +
+    `</div>`;
   icons();
 }
 async function logout() {

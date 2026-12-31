@@ -855,3 +855,57 @@ article > * {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Cabeçalho organizado em uma linha */
+header {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.head-left,
+.head-right {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.head-right {
+  flex: 1;
+  justify-content: flex-end;
+}
+.head-title {
+  white-space: nowrap;
+  font-size: 17px;
+}
+.admin-chip {
+  background: var(--soft);
+  color: var(--blue);
+  border-color: transparent;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.search {
+  flex: 0 1 220px;
+  min-width: 90px;
+}
+@media (max-width: 690px) {
+  header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .search {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .admin-chip {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .head-title {
+    font-size: 16px;
+  }
+}
+@media (max-width: 430px) {
+  .admin-chip {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
