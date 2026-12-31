@@ -699,3 +699,14 @@ footer {
   opacity: 0.45;
   filter: grayscale(1);
 }
+.auth-error {
+  background: #ffe3e3;
+  color: #a21d37;
+  border-radius: 10px;
+  padding: 11px 13px;
+  font-weight: 600;
+}
+body.dark .auth-error {
+  background: #4a1622;
+  color: #ffa4b5;
+}

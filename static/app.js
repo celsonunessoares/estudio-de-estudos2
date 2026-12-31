@@ -165,18 +165,12 @@ function authScreen(mode = "login") {
   let login = mode == "login";
   A.innerHTML =
     `<section class=landing><div class=pitch>${brand}` +
-    `<h1>Estude com questões, materiais e revisão em um só lugar.</h1>` +
-    `<p>Banco de questões comentadas, materiais do professor, quiz com gabarito, revisão dos erros, meta diária e ranking de acertos — no celular, tablet ou computador.</p>` +
-    `<ul class=features>` +
-    `<li>${I("library-big")} Questões por disciplina e assunto, com comentário</li>` +
-    `<li>${I("rotate-ccw")} Revisão focada nos seus erros</li>` +
-    `<li>${I("target")} Meta de hoje de 0 a 30 questões</li>` +
-    `<li>${I("trophy")} Ranking de acertos entre os usuários</li></ul>` +
-    `<p class=muted>O acesso é liberado pelo administrador após o cadastro.</p></div>` +
+    `<h1>Questões, materiais e revisão em um só lugar.</h1>` +
+    `<p>Entre ou solicite seu acesso.</p></div>` +
     `<form class="box login"><h2>${login ? "Entrar" : "Solicitar acesso"}</h2>` +
     `<div class=row>${B("Entrar", "authScreen('login')", "", login ? "on" : "")}${B("Solicitar acesso", "authScreen('register')", "", login ? "" : "on")}</div><br>` +
     (login
-      ? F("email", "E-mail", "", "email", 'placeholder="Administrador: deixe em branco" autocomplete="username"') +
+      ? F("email", "E-mail", "", "text", 'placeholder="Seu e-mail (administrador: admin)" autocomplete="username" inputmode="email"') +
         F("pw", "Senha", "", "password", 'required autocomplete="current-password"') +
         `<button class=primary>Entrar</button>`
       : F("name", "Nome completo", "", "text", 'required autocomplete="name"') +
@@ -184,7 +178,7 @@ function authScreen(mode = "login") {
         F("phone", "Telefone (com DDD)", "", "tel", 'required autocomplete="tel" placeholder="(86) 99999-9999"') +
         F("pw", "Crie uma senha", "", "password", 'required minlength=6 autocomplete="new-password"') +
         `<button class=primary>Solicitar acesso</button><p class=muted>Seu cadastro fica pendente até o administrador liberar. Depois é só entrar com seu e-mail e senha.</p>`) +
-    `</form></section>`;
+    `<p id=authError class=auth-error hidden></p></form></section>`;
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
@@ -202,7 +196,11 @@ function authScreen(mode = "login") {
         msg("Cadastro enviado! Aguarde a liberação do administrador.");
       }
     } catch (e) {
-      msg(e.message);
+      let box = $("#authError");
+      if (box) {
+        box.textContent = e.message;
+        box.hidden = false;
+      } else msg(e.message);
     }
   };
   icons();
@@ -262,6 +260,15 @@ function shell() {
   let admin = ME.role == "admin";
   S.innerHTML =
     brand +
+    (admin
+      ? `<small>ADMINISTRADOR</small>` +
+        B(
+          "Usuários" + (PENDING ? ` (${PENDING})` : ""),
+          "go(14)",
+          "users",
+          page == 14 ? "on" : "",
+        )
+      : "") +
     menu
       .map((t, i) =>
         !admin && [5, 11].includes(i)
@@ -272,15 +279,7 @@ function shell() {
       )
       .join("") +
     B("Ranking", "go(15)", "trophy", page == 15 ? "on" : "") +
-    B("Meu perfil", "go(17)", "circle-user-round", page == 17 ? "on" : "") +
-    (admin
-      ? B(
-          "Usuários" + (PENDING ? ` (${PENDING})` : ""),
-          "go(14)",
-          "users",
-          page == 14 ? "on" : "",
-        )
-      : "");
+    B("Meu perfil", "go(17)", "circle-user-round", page == 17 ? "on" : "");
   H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : page == 17 ? "Meu perfil" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><input id=globalSearch class=search placeholder="Buscar questão, material…" onkeydown="if(event.key=='Enter')searchPage(this.value)"><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
   icons();
 }
