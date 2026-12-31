@@ -21,7 +21,7 @@ const $ = (s) => document.querySelector(s),
   sel = (n, arr, v, change = "") =>
     `<select id="${n}" onchange="${esc(change)}">${arr.map((x, i) => `<option value="${i}" ${i == v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`,
   val = (n) => $("#" + n).value.trim(),
-  icons = () => lucide.createIcons(),
+  icons = () => { try { lucide.createIcons(); } catch (e) {} },
   bar = (v) => `<div class=bar><i style="width:${v}%"></i></div>`,
   pct = (a, b) => (b ? Math.round((100 * a) / b) : 0),
   box = (x) => `<div class=box>${x}</div>`,
@@ -334,6 +334,7 @@ function go(i, s = -1, back = false) {
   A.innerHTML =
     (d >= 0 && i != 12 ? row(back() + esc(names()[d])) + "<br>" : "") +
     `<h1>${esc(i === 12 ? names()[d] : i === 0 ? "" : menu[i])}</h1>`;
+  try {
   [
     home,
     home,
@@ -354,6 +355,10 @@ function go(i, s = -1, back = false) {
     searchPage,
     profilePage,
   ][i]();
+  } catch (e) {
+    A.innerHTML += box("<b>Algo falhou ao abrir esta tela.</b><p>" + esc(e.message || e) + "</p>");
+    console.error(e);
+  }
   icons();
   scrollTo(0, 0);
 }
