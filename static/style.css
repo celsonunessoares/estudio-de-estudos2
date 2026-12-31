@@ -547,3 +547,22 @@ body.dark .status.disabled {
     min-width: 110px;
   }
 }
+.evo-up {
+  color: #0a7d4f;
+  font-weight: 700;
+}
+.evo-down {
+  color: #c22747;
+  font-weight: 700;
+}
+body.dark .evo-up {
+  color: #7fe7bd;
+}
+body.dark .evo-down {
+  color: #ffa4b5;
+}
+input[type="range"] {
+  accent-color: var(--blue);
+  padding: 0;
+  border: 0;
+}

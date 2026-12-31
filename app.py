@@ -179,7 +179,67 @@ def me():
         role=session.get("role", "user"),
         name=session.get("name", ""),
         email=session.get("email", ""),
+        uid=session.get("uid", 0),
     )
+
+
+@app.get("/ranking")
+def ranking():
+    """Acertos/erros por usuário, a partir do histórico de quizzes."""
+    with db() as c:
+        row = c.execute("select state from studio").fetchone()
+        users = c.execute(
+            "select id,name from users where status='approved'"
+        ).fetchall()
+    state = json.loads(row[0]) if row and row[0] != "null" else {}
+    now = time.time() * 1000
+    week = 7 * 864e5
+    stats = {0: {"uid": 0, "name": "Administrador"}}
+    for uid, name in users:
+        stats[uid] = {"uid": uid, "name": name}
+    for run in state.get("history", []):
+        uid = run.get("uid", 0)
+        entry = stats.setdefault(
+            uid, {"uid": uid, "name": run.get("uname") or "Usuário"}
+        )
+        date = run.get("date", 0)
+        for item in run.get("items", []):
+            if item.get("answer") is None:
+                continue
+            ok = item["answer"] == item.get("q", {}).get("key")
+            entry["ok" if ok else "bad"] = entry.get("ok" if ok else "bad", 0) + 1
+            if date >= now - week:
+                k = "week_ok" if ok else "week_bad"
+            elif date >= now - 2 * week:
+                k = "prev_ok" if ok else "prev_bad"
+            else:
+                continue
+            entry[k] = entry.get(k, 0) + 1
+    out = []
+    for e in stats.values():
+        ok, bad = e.get("ok", 0), e.get("bad", 0)
+        total = ok + bad
+        week_total = e.get("week_ok", 0) + e.get("week_bad", 0)
+        prev_total = e.get("prev_ok", 0) + e.get("prev_bad", 0)
+        evolution = None
+        if week_total and prev_total:
+            evolution = round(
+                100 * e.get("week_ok", 0) / week_total
+                - 100 * e.get("prev_ok", 0) / prev_total
+            )
+        out.append(
+            {
+                "uid": e["uid"],
+                "name": e["name"],
+                "ok": ok,
+                "bad": bad,
+                "total": total,
+                "pct": round(100 * ok / total) if total else 0,
+                "evolution": evolution,
+            }
+        )
+    out.sort(key=lambda e: (-e["ok"], -e["pct"], -e["total"], e["name"]))
+    return jsonify(out)
 
 
 def user_dict(row):

@@ -142,6 +142,22 @@ post("admin/users/%d" % uid, json={**cadastro, "status": "disabled", "pw": ""})
 assert u.get("/state").status_code == 401
 assert post("admin/users/%d/delete" % uid).status_code == 200
 assert c.get("/admin/users").json == []
+# Ranking: acertos/erros/%/evolução por usuário
+import time as _time
+_agora = int(_time.time() * 1000)
+def _run(uid, nome, data, oks, bads):
+    return {"uid": uid, "uname": nome, "date": data, "time": 60,
+            "items": [{"answer": 0, "q": {"key": 0}}] * oks
+                     + [{"answer": 1, "q": {"key": 0}}] * bads}
+_atual = c.get("/state").json
+_dados = json.loads(json.dumps(_atual["data"]))
+_dados["history"] = [_run(0, "Administrador", _agora, 8, 2),
+                     _run(0, "Administrador", _agora - 10 * 864e5, 5, 5)]
+post("state", json=dict(rev=_atual["rev"], data=_dados))
+_rank = c.get("/ranking").json
+assert _rank[0]["name"] == "Administrador" and _rank[0]["ok"] == 13
+assert _rank[0]["bad"] == 7 and _rank[0]["pct"] == 65
+assert _rank[0]["evolution"] == 30  # 80% na semana atual x 50% na anterior
 post("logout")
 assert c.get("/f/" + k).status_code == 401
 print("Testes do servidor concluídos.")

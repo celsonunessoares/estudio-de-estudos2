@@ -232,10 +232,11 @@ function shell() {
               : "") + B(t, `go(${i})`, mi[i], page == i ? "on" : ""),
       )
       .join("") +
+    B("Ranking", "go(15)", "trophy", page == 15 ? "on" : "") +
     (admin
       ? B("Usuários", "go(14)", "users", page == 14 ? "on" : "")
       : "");
-  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
+  H.innerHTML = `<div class=row><span id=hamb>${B("", "document.body.classList.toggle('hide')", "panel-left", "plain")}</span><b>${page == 14 ? "Usuários" : page == 15 ? "Ranking" : menu[page] || "Disciplina"}</b></div><div class=row><span class=date>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span><span class=muted>${esc(ME.name)}${admin ? " · admin" : ""}</span>${B("", "toggle()", localStorage.dark == "1" ? "sun" : "moon", "plain")}${B("Sair", "logout()", "log-out", "plain")}</div>`;
   icons();
 }
 async function logout() {
@@ -271,6 +272,7 @@ function go(i, s = -1) {
     inside,
     materials,
     usersPage,
+    rankingPage,
   ][i]();
   icons();
   scrollTo(0, 0);
@@ -309,9 +311,9 @@ function hoje(all, seen, today) {
     if (days.has(day(t))) streak++;
   let h = new Date().getHours(),
     hello = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite",
-    meta = Math.min(100, pct(today, X.goal));
+    meta = X.goal > 0 ? Math.min(100, pct(today, X.goal)) : 100;
   return (
-    `<section class=hero><h1>${hello} · Revisão do dia</h1><p>Meta de hoje · ${today} de ${X.goal} questões respondidas${streak > 1 ? ` · ${streak} dias em sequência` : ""}${today >= X.goal ? " · meta batida!" : ""}</p>${bar(meta)}<br>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + (ADMIN() ? B("Importar questões", "go(5)", "file-input") : ""))}</section>` +
+    `<section class=hero><h1>${hello} · Revisão do dia</h1><p>Meta de hoje · ${X.goal > 0 ? `${today} de ${X.goal} questões respondidas` : `${today} questões respondidas · sem meta definida`}${streak > 1 ? ` · ${streak} dias em sequência` : ""}${X.goal > 0 && today >= X.goal ? " · meta batida!" : ""}</p>${bar(meta)}<br>${row(P(X.run ? "Continuar quiz" : "Iniciar quiz", X.run ? "resume()" : "go(3)", "play") + (ADMIN() ? B("Importar questões", "go(5)", "file-input") : ""))}</section>` +
     `<div class="grid hoje">` +
     box(
       `<h3>${I("rotate-ccw")} Revisar erros</h3><p class=muted>${erros ? erros + (erros == 1 ? " questão errada aguardando revisão" : " questões erradas aguardando revisão") : "Nenhum erro pendente. Bom trabalho!"}</p>` +
@@ -1276,6 +1278,8 @@ function finish(auto = false) {
   pause();
   let r = X.run;
   r.date = Date.now();
+  r.uid = ME.uid || 0;
+  r.uname = ME.name;
   X.history.push(r);
   X.run = null;
   save();
@@ -1402,11 +1406,11 @@ function stats() {
 function settings() {
   A.innerHTML +=
     box(
-      F("goal", "Meta diária de questões", X.goal, "number") +
+      `<label>Meta de hoje · <b id=goalLabel>${Math.min(30, X.goal || 0)}</b> questões (0 a 30)<input id=goal type=range min=0 max=30 step=1 value="${Math.min(30, X.goal || 0)}" oninput="$('#goalLabel').textContent=this.value"></label>` +
         row(
           P(
-            "Salvar",
-            `if(+val('goal')>0){X.goal=Math.ceil(+val('goal'));save();msg('Meta salva.')}`,
+            "Salvar meta",
+            `X.goal=Math.max(0,Math.min(30,Math.round(+val('goal'))));save();msg('Meta salva: '+X.goal+' questões por dia.')`,
           ) + B("Alternar tema", "toggle()", "moon"),
         ),
     ) +
@@ -1525,6 +1529,34 @@ async function saveUser(id) {
     D.close();
     msg("Usuário salvo.");
     go(14);
+  } catch (e) {
+    msg(e.message);
+  }
+}
+
+async function rankingPage() {
+  A.innerHTML += `<div class=line><h2>Ranking de acertos</h2></div><p class=muted>Quem mais acertou questões nos quizzes. A evolução compara o aproveitamento dos últimos 7 dias com os 7 dias anteriores.</p><div id=ranking><p class=muted>Carregando…</p></div>`;
+  try {
+    let list = await api("ranking");
+    let medals = ["🥇", "🥈", "🥉"];
+    $("#ranking").innerHTML =
+      list
+        .map((u, i) => {
+          let mine = (ME.uid || 0) == u.uid;
+          let evo =
+            u.evolution == null
+              ? `<span class=muted>evolução —</span>`
+              : u.evolution >= 0
+                ? `<span class=evo-up>▲ +${u.evolution} p.p.</span>`
+                : `<span class=evo-down>▼ ${u.evolution} p.p.</span>`;
+          return box(
+            `<div class=line><b>${medals[i] || i + 1 + "º"} ${esc(u.name)}${mine ? " (você)" : ""}</b><b>${u.pct}% de acertos</b></div>` +
+              bar(u.pct) +
+              `<div class=row><span>✅ ${u.ok} acertos</span><span>❌ ${u.bad} erros</span><span class=muted>${u.total} respondidas</span>${evo}</div>`,
+          );
+        })
+        .join("") || box("Ninguém respondeu questões ainda.");
+    icons();
   } catch (e) {
     msg(e.message);
   }
