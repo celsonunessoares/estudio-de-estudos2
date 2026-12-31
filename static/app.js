@@ -145,7 +145,7 @@ function save() {
   return queue;
 }
 function modal(t, h) {
-  D.innerHTML = `<div class=line><h2>${esc(t)}</h2>${B("", "D.close()", "x", "plain")}</div>${h}`;
+  D.innerHTML = `<div class=line><h2>${esc(t)}</h2>${B("", "D.open&&D.close()", "x", "plain")}</div>${h}`;
   D.showModal();
   icons();
 }
@@ -326,7 +326,7 @@ function go(i, s = -1, back = false) {
   if (!back && (i != page || s != d)) NAV.push([page, d]);
   if (NAV.length > 30) NAV.shift();
   pause();
-  D.close();
+  D.open&&D.close();
   page = i;
   d = s;
   if (narrow()) document.body.classList.add("hide");
@@ -1029,7 +1029,7 @@ function transfer() {
     subject() +
       P(
         "Mover",
-        `X.q.filter(q=>selected.has(q.id)).forEach(q=>q.d=+val('sub'));selected.clear();save();D.close();listing()`,
+        `X.q.filter(q=>selected.has(q.id)).forEach(q=>q.d=+val('sub'));selected.clear();save();D.open&&D.close();listing()`,
       ),
   );
 }
@@ -1170,7 +1170,7 @@ async function saveQ(i, copy, more) {
   if (i < 0 || copy) X.q.push(q);
   else Object.assign(old, q, { id: old.id });
   save();
-  D.close();
+  D.open&&D.close();
   listing();
   if (more) {
     editQ();
@@ -1682,7 +1682,7 @@ async function saveUser(id) {
   };
   try {
     await api(id ? "admin/users/" + id : "admin/users", data);
-    D.close();
+    D.open&&D.close();
     msg("Usuário salvo.");
     go(14);
   } catch (e) {
