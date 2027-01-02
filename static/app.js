@@ -326,7 +326,7 @@ function shell() {
   S.innerHTML =
     brand +
     (admin
-      ? `<small>ADMINISTRADOR</small>` +
+      ? `<small>ADMINISTRAÇÃO</small>` +
         B(
           "Usuários" + (PENDING ? ` (${PENDING})` : ""),
           "go(14)",
@@ -385,7 +385,10 @@ function go(i, s = -1, isBack = false) {
   try {
   shell();
   A.innerHTML =
-    (d >= 0 && i != 12 ? row(back() + esc(names()[d])) + "<br>" : "") +
+    (d >= 0
+      ? `<nav class=breadcrumb><button type=button class=linklike onclick="go(1)">Disciplinas</button> / <span>${(X.d[d].period || X.curPeriod || 3)}º Período</span> / <button type=button class=linklike onclick="go(12,${d})">${esc(names()[d])}</button>${i != 12 ? " / <span>" + esc(menu[i] || "") + "</span>" : ""}</nav>` +
+        tabs()
+      : "") +
     `<h1>${esc(i === 12 ? names()[d] : i === 0 ? "" : menu[i])}</h1>`;
   [
     home,
@@ -565,8 +568,44 @@ function saveD(i) {
   selPeriod = X.d[i].period;
   save(); go(1);
 }
+function tabs() {
+  const items = [
+    [12, "Visão geral", "layout-dashboard"],
+    [2, "Materiais do professor", "folder-open"],
+    [3, "Iniciar Quiz", "circle-play"],
+    [4, "Banco de questões", "library-big"],
+    [6, "Revisar erros", "rotate-ccw"],
+    [7, "Favoritos", "star"],
+    [8, "Meu desempenho", "chart-no-axes-combined"],
+    [9, "Minhas anotações", "notebook-pen"],
+  ];
+  if (ADMIN()) items.push([13, "Upload", "upload"], [-1, "Configurações", "settings"]);
+  return `<div class="row tabs">${items.map(([j, label, icon]) =>
+    j == -1
+      ? B(label, `editD(${d})`, icon, "")
+      : B(label, j == 13 ? `go(2,${d});upload()` : `go(${j},${d})`, icon, page == j || (j == 2 && page == 13) ? "on" : ""),
+  ).join("")}</div>`;
+}
 function inside() {
-  A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].filter((j) => ADMIN() || j != 13).map((j) => B({2:"Materiais do Professor",13:"Upload de Arquivos",3:"Quiz",4:"Banco de Questões",6:"Revisar Erros",7:"Favoritos",8:"Meu Desempenho",9:"Minhas Anotações"}[j], j == 13 ? `go(2,${d});upload()` : `go(${j},${d})`, mi[j] || "upload", "box")).join("")}</div>`;
+  const s = X.d[d], all = answers().filter((a) => a.d == d),
+    seen = latest(), q = X.q.filter((x) => x.d == d),
+    mats = X.files.filter((f) => !f.trash && f.d == d),
+    prog = q.length ? pct(q.filter((x) => seen.has(x.id)).length, q.length) : null,
+    aprov = all.length ? pct(all.filter((x) => x.ok).length, all.length) : null,
+    recent = X.history.filter((h) => h.items.some((a) => a.q.d == d)).slice(-5).reverse();
+  A.innerHTML +=
+    `<p class=muted>${esc(s.teacher ? "Prof. " + s.teacher + " · " : "")}${esc(discSit[s.status] || "Não iniciada")}${s.hours ? " · " + esc(s.hours) : ""}${s.semester ? " · " + esc(s.semester) : ""}</p>` +
+    (s.desc ? `<p>${esc(s.desc)}</p>` : "") +
+    `<div class="grid discs">` +
+    box(`<h3>${I("folder")} Materiais</h3><p class=big>${mats.length}</p>${B("Abrir materiais", `go(2,${d})`, "arrow-right")}`) +
+    box(`<h3>${I("circle-help")} Questões</h3><p class=big>${q.length}</p>${B("Banco de questões", `go(4,${d})`, "arrow-right")}`) +
+    box(`<h3>${I("target")} Progresso</h3><p class=big>${prog == null ? "Sem dados" : prog + "%"}</p>${bar(prog || 0)}<p class=muted>Questões distintas respondidas</p>`) +
+    box(`<h3>${I("chart-no-axes-combined")} Aproveitamento</h3><p class=big>${aprov == null ? "Sem dados" : aprov + "%"}</p><p class=muted>${all.length} resposta(s) registrada(s)</p>${B("Meu desempenho", `go(8,${d})`, "arrow-right")}`) +
+    `</div>` +
+    box(`<h3>Atividades recentes</h3>` + (recent.length
+      ? recent.map((h) => { const items = h.items.filter((a) => a.q.d == d && a.answer != null); return `<div class=line><span>${new Date(h.date).toLocaleDateString("pt-BR")}</span><span>${items.filter((a) => a.answer === a.q.key).length} de ${items.length} acertos</span></div>`; }).join("")
+      : `<p class=muted>Nenhuma atividade ainda nesta disciplina. Que tal iniciar um quiz?</p>`) +
+      `<br>${P("Iniciar Quiz", `go(3,${d})`, "play")}`);
 }
 
 function form(f) {

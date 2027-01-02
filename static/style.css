@@ -1013,3 +1013,11 @@ body.dark .foot-brand b { color: var(--fg); }
 }
 
 [hidden] { display: none !important; }
+
+/* Etapa 2: abas da disciplina + breadcrumb */
+.breadcrumb { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--sub); font-size: 13.5px; margin-bottom: 10px; }
+.breadcrumb .linklike { font-size: 13.5px; padding: 2px; }
+.tabs { margin: 6px 0 18px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.tabs button.on { background: #4355DB; color: white; border-color: transparent; }
+.big { font-size: 30px; font-weight: 700; color: #101C35; margin: 6px 0; }
+body.dark .big { color: var(--fg); }
