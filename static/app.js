@@ -275,7 +275,20 @@ async function boot() {
         iconFix = true;
       }
     });
-    if ((!s.data || iconFix) && ADMIN()) await save();
+    // Etapa 1: estrutura de 10 períodos x 10 disciplinas (idempotente).
+    let periodFix = false;
+    if (!X.periodInit) {
+      X.curPeriod = X.curPeriod || 3;
+      X.d.forEach((disc) => { if (!disc.period) disc.period = X.curPeriod; });
+      for (let per = 1; per <= 10; per++) {
+        let count = X.d.filter((x) => x.period == per).length;
+        for (let n = count + 1; n <= 10; n++)
+          X.d.push({ name: "Disciplina " + String(n).padStart(2, "0"), c: colors[(per + n) % colors.length], icon: juridical[(per + n) % juridical.length], period: per, status: "nao-iniciada" });
+      }
+      X.periodInit = true;
+      periodFix = true;
+    }
+    if ((!s.data || iconFix || periodFix) && ADMIN()) await save();
     let my = await api("mystate");
     MYREV = my.rev;
     X.history = my.data.history || [];
@@ -464,36 +477,64 @@ function hoje(all, seen, today) {
     `</div>`
   );
 }
+let selPeriod = null, showArchived = false;
+const discSit = { "nao-iniciada": "Não iniciada", andamento: "Em andamento", concluida: "Concluída", arquivada: "Arquivada" };
+function discCard(s, i, all, seen) {
+  let q = X.q.filter((a) => a.d == i),
+    a = all.filter((x) => x.d == i),
+    v = pct(q.filter((x) => seen.has(x.id)).length, q.length);
+  return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span><span class="status st-${esc(s.status || "nao-iniciada")}">${esc(discSit[s.status] || "Não iniciada")}</span>${ADMIN() ? B("", `event.stopPropagation();editD(${i})`, "pencil", "plain") : ""}</div><h3>${esc(s.name)}</h3>${s.teacher ? `<div class="row muted">${I("user")} ${esc(s.teacher)}</div>` : ""}<div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} materiais ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${a.length ? pct(a.filter((x) => x.ok).length, a.length) + "%" : "Sem dados"}</b></div><div class=line>Progresso <b>${q.length ? v + "%" : "Sem dados"}</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
+}
 function home() {
   let all = answers(),
     seen = latest(),
     today = all.filter((a) => day(a.date) == day(Date.now())).length;
+  if (selPeriod == null) selPeriod = X.curPeriod || 3;
+  const per = page ? selPeriod : (X.curPeriod || 3);
+  const list = X.d.map((s, i) => [s, i]).filter(([s]) => (s.period || X.curPeriod || 3) == per && (showArchived ? s.status == "arquivada" || s.hidden : s.status != "arquivada" && !s.hidden));
   A.innerHTML =
     (ADMIN() && PENDING
       ? box(`<b>🔔 ${PENDING} solicitação(ões) de acesso aguardando.</b> ${B("Ver usuários", "go(14)", "users")}`)
       : "") +
     (page ? "" : hoje(all, seen, today)) +
-    `<div class=line><h2>Minhas disciplinas</h2>${ADMIN() ? B("Personalizar", "editD(0)", "sliders-horizontal") : ""}</div><div class=grid>` +
-    X.d
-      .map((s, i) => {
-        let q = X.q.filter((a) => a.d == i),
-          a = all.filter((a) => a.d == i),
-          v = pct(q.filter((x) => seen.has(x.id)).length, q.length);
-        return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span>${ADMIN() ? B("", `event.stopPropagation();editD(${i})`, "pencil", "plain") : ""}</div><h3>${esc(s.name)}</h3><div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} arquivos ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${pct(a.filter((x) => x.ok).length, a.length)}%</b></div><div class=line>Progresso <b>${v}%</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
-      })
-      .join("") +
+    `<div class=line><div><h2>Minhas disciplinas</h2><p class=muted>Organize sua jornada acadêmica, período por período.</p></div>${ADMIN() ? B("Nova disciplina", "addD()", "plus") : ""}</div>` +
+    `<div class="row periods">${Array.from({ length: 10 }, (_, k) => k + 1).map((n) => B(n + "º Período" + (n == (X.curPeriod || 3) ? " •" : ""), `selPeriod=${n};go(1)`, "", n == per ? "on" : "")).join("")}</div>` +
+    `<div class="row muted"><span>${per}º período${per == (X.curPeriod || 3) ? " (atual)" : ""} · ${list.length} disciplina(s)</span>` +
+    (ADMIN() && per != (X.curPeriod || 3) ? B("Definir como período atual", `X.curPeriod=${per};save();go(1)`, "pin") : "") +
+    B(showArchived ? "Ver ativas" : "Ver arquivadas/ocultas", `showArchived=!showArchived;go(${page})`, "archive") +
+    `</div><div class="grid discs">` +
+    (list.length ? list.map(([s, i]) => discCard(s, i, all, seen)).join("") : box("<p class=muted>Nenhuma disciplina aqui ainda.</p>")) +
     "</div>";
+}
+function addD() {
+  X.d.push({ name: "Nova disciplina", c: colors[X.d.length % colors.length], icon: "scale", period: selPeriod || X.curPeriod || 3, status: "nao-iniciada" });
+  save();
+  editD(X.d.length - 1);
+}
+function swapD(i, j) {
+  if (j < 0 || j >= X.d.length) return;
+  [X.d[i], X.d[j]] = [X.d[j], X.d[i]];
+  const remap = (o) => { if (o.d == i) o.d = j; else if (o.d == j) o.d = i; };
+  X.q.forEach(remap); X.files.forEach(remap); X.folders.forEach(remap); (X.notes || []).forEach(remap);
+  save(); go(page, d);
 }
 function editD(i) {
   let s = X.d[i];
   modal(
     "Personalizar disciplina",
-    sel("sd", names(), i, "editD(+this.value)") +
-      F("dn", "Nome", s.name) +
+    F("dn", "Nome", s.name) +
+      F("dteacher", "Professor(a)", s.teacher || "") +
+      F("dteachers", "Professores adicionais", s.teachers || "") +
+      `<label>Período${sel("dperiod", Array.from({length:10},(_,k)=>(k+1)+"º Período"), (s.period || X.curPeriod || 3) - 1)}</label>` +
+      F("dsemester", "Semestre letivo", s.semester || "", "text", 'placeholder="Ex.: 2027.1"') +
+      F("dhours", "Carga horária", s.hours || "", "text", 'placeholder="Ex.: 60h"') +
+      `<label>Situação${sel("dstatus", Object.values(discSit), Math.max(0, Object.keys(discSit).indexOf(s.status || "nao-iniciada")))}</label>` +
+      T("ddesc", "Descrição", s.desc || "") +
+      T("dnotes", "Observações", s.notes || "") +
       F("dc", "Cor", s.c, "color") +
       row(
         symbols
-          .map((x, k) =>
+          .map((x) =>
             B(
               "",
               `document.querySelectorAll('dialog .row button').forEach(b=>b.className='');this.className='on';this.parentNode.dataset.icon='${x}'`,
@@ -504,11 +545,25 @@ function editD(i) {
           .join(""),
       ) +
       "<br>" +
-      P(
-        "Salvar",
-        `if(val('dn')){X.d[${i}]={name:val('dn'),c:val('dc'),icon:$('dialog .row').dataset.icon||X.d[${i}].icon};save();go(page,d)}`,
+      row(
+        P("Salvar", `saveD(${i})`) +
+        B("Mover ↑", `swapD(${i},${i - 1})`, "arrow-up") +
+        B("Mover ↓", `swapD(${i},${i + 1})`, "arrow-down") +
+        B(s.hidden ? "Mostrar" : "Ocultar", `X.d[${i}].hidden=!X.d[${i}].hidden;save();go(page,d)`, s.hidden ? "eye" : "eye-off"),
       ),
   );
+}
+function saveD(i) {
+  if (!val("dn")) return msg("Informe o nome da disciplina.");
+  Object.assign(X.d[i], {
+    name: val("dn"), teacher: val("dteacher"), teachers: val("dteachers"),
+    period: +val("dperiod") + 1, semester: val("dsemester"), hours: val("dhours"),
+    status: Object.keys(discSit)[+val("dstatus")],
+    desc: val("ddesc"), notes: val("dnotes"), c: val("dc"),
+    icon: $("dialog .row").dataset.icon || X.d[i].icon,
+  });
+  selPeriod = X.d[i].period;
+  save(); go(1);
 }
 function inside() {
   A.innerHTML += `<div class=grid>${[2, 13, 3, 4, 6, 7, 8, 9].filter((j) => ADMIN() || j != 13).map((j) => B({2:"Materiais do Professor",13:"Upload de Arquivos",3:"Quiz",4:"Banco de Questões",6:"Revisar Erros",7:"Favoritos",8:"Meu Desempenho",9:"Minhas Anotações"}[j], j == 13 ? `go(2,${d});upload()` : `go(${j},${d})`, mi[j] || "upload", "box")).join("")}</div>`;
