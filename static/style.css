@@ -1028,3 +1028,17 @@ body.dark .big { color: var(--fg); }
 @media (max-width: 1200px) { .grid.hoje { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .grid.hoje { grid-template-columns: 1fr; } }
 .hero h1 { font-size: clamp(26px, 3vw, 36px); }
+
+/* Cards de disciplina — leitura rápida */
+.card.disc { padding: 20px; border-radius: 18px; box-shadow: 0 2px 10px #101c3512; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.card.disc:hover { box-shadow: 0 10px 24px #101c3522; }
+.card.disc h3 { font-family: "Playfair Display", Georgia, serif; font-size: 20px; line-height: 1.25; margin: 2px 0 0; color: #101C35; }
+.card.disc .teacher { color: #64748B; font-size: 14px; margin-top: -4px; }
+.card.disc .edit { margin-left: auto; }
+.card.disc .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.card.disc .chip { display: inline-flex; align-items: center; gap: 6px; background: #F5F7FA; border: 1px solid #E2E8F0; color: #475569; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+.card.disc .chip svg { width: 15px; height: 15px; }
+.card.disc .stats { display: flex; gap: 24px; margin-top: 4px; }
+.card.disc .stats small { display: block; color: #64748B; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.card.disc .stats b { font-size: 18px; color: #101C35; }
+.card.disc .bar { height: 6px; margin-top: auto; }

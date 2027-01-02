@@ -485,8 +485,10 @@ const discSit = { "nao-iniciada": "Não iniciada", andamento: "Em andamento", co
 function discCard(s, i, all, seen) {
   let q = X.q.filter((a) => a.d == i),
     a = all.filter((x) => x.d == i),
-    v = pct(q.filter((x) => seen.has(x.id)).length, q.length);
-  return `<div class="box card" style="--c:${esc(s.c)}" onclick="go(12,${i})"><div class=line><span class=badge>${I(s.icon)}</span><span class="status st-${esc(s.status || "nao-iniciada")}">${esc(discSit[s.status] || "Não iniciada")}</span>${ADMIN() ? B("", `event.stopPropagation();editD(${i})`, "pencil", "plain") : ""}</div><h3>${esc(s.name)}</h3>${s.teacher ? `<div class="row muted">${I("user")} ${esc(s.teacher)}</div>` : ""}<div class="row muted">${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} materiais ${I("circle-help")} ${q.length} questões</div><br><div class=line>Aproveitamento <b>${a.length ? pct(a.filter((x) => x.ok).length, a.length) + "%" : "Sem dados"}</b></div><div class=line>Progresso <b>${q.length ? v + "%" : "Sem dados"}</b></div>${bar(v)}${B("Acessar disciplina", "event.stopPropagation();go(12," + i + ")", "arrow-right", "enter")}</div>`;
+    v = pct(q.filter((x) => seen.has(x.id)).length, q.length),
+    ap = a.length ? pct(a.filter((x) => x.ok).length, a.length) + "%" : "—",
+    st = s.status && s.status != "nao-iniciada" ? `<span class="status st-${esc(s.status)}">${esc(discSit[s.status] || "")}</span>` : "";
+  return `<div class="box card disc" style="--c:${esc(s.c)}" onclick="go(12,${i})" title="Acessar disciplina"><div class=line><span class=badge>${I(s.icon)}</span>${st}${ADMIN() ? B("", `event.stopPropagation();editD(${i})`, "pencil", "plain edit") : ""}</div><h3>${esc(s.name)}</h3>${s.teacher ? `<div class="teacher">${esc(s.teacher)}</div>` : ""}<div class="chips"><span class=chip>${I("folder")} ${X.files.filter((f) => !f.trash && f.d == i).length} materiais</span><span class=chip>${I("circle-help")} ${q.length} questões</span></div><div class="stats"><div><small>Aproveitamento</small><b>${ap}</b></div><div><small>Progresso</small><b>${q.length ? v + "%" : "—"}</b></div></div>${bar(v)}</div>`;
 }
 function home() {
   let all = answers(),
