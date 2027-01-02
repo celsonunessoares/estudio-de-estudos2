@@ -29,4 +29,4 @@ if __name__ == "__main__":
 
     storage.existe_no_r2 = existe
     from app import app
-    serve(app, host="0.0.0.0", port=int(os.getenv("PORT", "10000")), threads=1)
+    serve(app, host="0.0.0.0", port=int(os.getenv("PORT", "10000")), threads=4)
