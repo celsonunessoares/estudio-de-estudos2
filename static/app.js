@@ -624,13 +624,15 @@ function folderSelect(s, path = "") {
     a.indexOf(path),
   );
 }
+const matCats = ["Slides das aulas","Apostilas","Legislação","Doutrina","Jurisprudência","Artigos científicos","Trabalhos acadêmicos","Atividades","Exercícios","Materiais complementares","Revisões para provas"];
+const matAvs = ["Conteúdo geral","AV1","AV2","AV3","Avaliação final"];
 function materials() {
   A.innerHTML +=
     row(
       filterD() +
-        (ADMIN() ? P("Upload de arquivos", "upload()", "upload") + B("Nova pasta", "newFolder()", "folder-plus") : ""),
+        (ADMIN() ? P("Upload de arquivos", "upload()", "upload") + B("Adicionar link", "addLink()", "link") + B("Nova pasta", "newFolder()", "folder-plus") : ""),
     ) +
-    `<br><div class=row><input id=search placeholder="Buscar arquivo ou assunto" oninput="files()">${sel("sort", ["Mais recentes", "Nome", "Tamanho"], 0, "files()")}${d >= 0 ? sel("path", ["Todas as pastas", ...folders(d).map((x) => x || "Raiz")], 0, "files()") : ""}</div><section></section>`;
+    `<br><div class=row><input id=search placeholder="Buscar arquivo ou assunto" oninput="files()">${sel("sort", ["Mais recentes", "Nome", "Tamanho"], 0, "files()")}${sel("fcat", ["Todas as categorias", ...matCats], 0, "files()")}${sel("fav2", ["Todas as avaliações", ...matAvs], 0, "files()")}${d >= 0 ? sel("path", ["Todas as pastas", ...folders(d).map((x) => x || "Raiz")], 0, "files()") : ""}</div><section></section>`;
   files();
 }
 function newFolder() {
@@ -662,12 +664,24 @@ function upload(i = -1) {
     ) +
       `<div id=folders>${folderSelect(f.d, f.path)}</div>` +
       (i < 0
-        ? `<div class=drop ondragover="event.preventDefault()" ondrop="event.preventDefault();$('#up').files=event.dataTransfer.files">Arraste seus arquivos aqui<input type=file multiple id=up></div><progress value=0 max=100></progress>`
+        ? `<div class=drop ondragover="event.preventDefault()" ondrop="event.preventDefault();$('#up').files=event.dataTransfer.files">Arraste seus arquivos aqui<input type=file multiple id=up accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp"></div><progress value=0 max=100></progress>`
         : F("fn", "Nome", f.name)) +
       ["Professor", "Aula", "Unidade", "Assunto"]
         .map((x, k) => F("m" + k, x, f.meta?.[k]))
         .join("") +
+      `<label>Categoria${sel("mcat", matCats, Math.max(0, matCats.indexOf(f.cat)))}</label>` +
+      `<label>Avaliação${sel("mav", matAvs, Math.max(0, matAvs.indexOf(f.av)))}</label>` +
       P(i < 0 ? "Enviar" : "Salvar", `sendFiles(${i},this)`),
+  );
+}
+function addLink() {
+  modal("Adicionar link de material",
+    sel("sub", names(), Math.max(d, 0)) +
+    F("lname", "Título") +
+    F("lurl", "Endereço (https://…)", "", "url", 'placeholder="https://…"') +
+    `<label>Categoria${sel("mcat", matCats, 9)}</label>` +
+    `<label>Avaliação${sel("mav", matAvs, 0)}</label>` +
+    P("Adicionar", `let u=val('lurl');if(!val('lname')||!/^https?:\/\//.test(u))return alert('Informe título e um endereço válido começando com https://');X.files.push({d:+val('sub'),path:'',meta:[],cat:matCats[+val('mcat')],av:matAvs[+val('mav')],key:'',url:u,name:val('lname'),size:0,date:Date.now()});save();go(2,+val('sub'))`),
   );
 }
 async function sendFiles(i, b) {
@@ -676,6 +690,7 @@ async function sendFiles(i, b) {
       d: s,
       path: folders(s)[+val("folder")],
       meta: [0, 1, 2, 3].map((k) => val("m" + k)),
+      cat: matCats[+val("mcat")], av: matAvs[+val("mav")],
     };
   if (i >= 0) {
     if (!val("fn")) return;
@@ -716,7 +731,9 @@ async function sendFiles(i, b) {
 }
 function files() {
   let q = $("#search")?.value.toLowerCase() || "",
-    p = $("#path")?.selectedIndex || 0;
+    p = $("#path")?.selectedIndex || 0,
+    fc = $("#fcat")?.selectedIndex || 0,
+    fa = $("#fav2")?.selectedIndex || 0;
   $("section").innerHTML =
     X.files
       .map((f, i) => ({ ...f, i }))
@@ -726,7 +743,9 @@ function files() {
           !!f.trash == (page == 11) &&
           (page != 7 || f.fav) &&
           (!p || f.path == folders(d)[p - 1]) &&
-          [f.name, ...f.meta].join(" ").toLowerCase().includes(q),
+          (!fc || f.cat == matCats[fc - 1]) &&
+          (!fa || f.av == matAvs[fa - 1]) &&
+          [f.name, f.cat || "", f.av || "", ...(f.meta || [])].join(" ").toLowerCase().includes(q),
       )
       .sort(
         (a, b) =>
@@ -736,7 +755,7 @@ function files() {
       )
       .map((f) =>
         box(
-          `<h3>${esc(f.name)}</h3><p>${esc([names()[f.d], f.path, ...f.meta, Math.ceil(f.size / 1024) + " KB", day(f.date)].filter(Boolean).join(" · "))}</p>` +
+          `<h3>${esc(f.name)}</h3><p>${esc([names()[f.d], f.cat, f.av, f.path, ...(f.meta || []), f.url ? "Link externo" : Math.ceil(f.size / 1024) + " KB", day(f.date)].filter(Boolean).join(" · "))}</p>` +
             row(
               (f.trash
                 ? ""
@@ -749,7 +768,7 @@ function files() {
                   (/\.(pdf|png|webp|jpe?g|txt)$/.test(f.key)
                     ? B("Visualizar", `preview(${f.i})`)
                     : "")) +
-                `<a href="/f/${esc(f.key)}" download="${esc(f.name)}">Baixar</a>` +
+                (f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : `<a href="/f/${esc(f.key)}" download="${esc(f.name)}">Baixar</a>`) +
                 (ADMIN() ? B(
                   f.trash ? "Restaurar" : "Excluir",
                   `if(X.files[${f.i}].trash||confirm('Mover para a lixeira?')){X.files[${f.i}].trash=!X.files[${f.i}].trash;save();files()}`,
