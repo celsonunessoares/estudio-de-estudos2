@@ -77,7 +77,7 @@ const colors = [
     "house layout-grid folder-open circle-play library-big file-input rotate-ccw star chart-no-axes-combined notebook-pen settings trash-2".split(
       " ",
     ),
-  brand = `<b class=brand>${I("layers")}<div>Estúdio<span>.</span></div></b>`;
+  brand = `<b class=brand>${I("layers")}<div>Estúdio <span>Estudos</span></div></b>`;
 function msg(t) {
   let o = $("output");
   o.hidden = false;
@@ -164,31 +164,68 @@ document.addEventListener("click", (e) => {
   if (narrow() && !e.target.closest("aside,#hamb"))
     document.body.classList.add("hide");
 });
+const fieldIcon = (icon, inner) => `<div class=field>${I(icon)}${inner}</div>`;
+function legal(kind) {
+  const textos = {
+    privacidade: ["Política de Privacidade", `<p>O Estúdio Estudos coleta apenas os dados necessários ao acesso: nome, e-mail e telefone informados na solicitação, além do seu progresso de estudos (respostas, favoritos e metas).</p><p>Esses dados são usados somente para liberar e manter seu acesso e acompanhar sua evolução. Não vendemos nem compartilhamos seus dados com terceiros para fins comerciais.</p><p>Você pode pedir a exclusão da sua conta e dos seus dados a qualquer momento pelo suporte.</p>`],
+    termos: ["Termos de Uso", `<p>O acesso ao Estúdio Estudos é pessoal e intransferível, liberado após aprovação do administrador. Compartilhar sua conta pode levar à suspensão do acesso.</p><p>Questões, materiais e comentários são para estudo pessoal. Não reproduza nem distribua o conteúdo fora da plataforma sem autorização.</p><p>O serviço pode passar por manutenções e melhorias; faremos o possível para manter tudo no ar e seus dados preservados.</p>`],
+    suporte: ["Suporte", `<p>Precisa de ajuda com acesso, senha ou uso da plataforma?</p><p>Fale com Celso Nunes pelo Instagram <a href="https://www.instagram.com/celso.the/" target="_blank" rel="noopener noreferrer">@celso.the</a>, informando o e-mail do seu cadastro.</p>`],
+  };
+  const [titulo, corpo] = textos[kind] || textos.suporte;
+  modal(titulo, corpo);
+}
+function forgotPw() {
+  modal("Esqueci minha senha", `<p>Por segurança, a redefinição de senha é feita pelo administrador.</p><p>Fale com Celso Nunes pelo Instagram <a href="https://www.instagram.com/celso.the/" target="_blank" rel="noopener noreferrer">@celso.the</a>, informando o e-mail do seu cadastro, e ele redefine sua senha.</p>`);
+}
+function togglePw() {
+  const pw = $("#pw");
+  pw.type = pw.type == "password" ? "text" : "password";
+  pw.focus();
+}
 function authScreen(mode = "login") {
   S.hidden = H.hidden = true;
   document.body.classList.add("hide");
   let login = mode == "login";
+  const features = [
+    ["circle-check-big", "Questões e simulados"],
+    ["library-big", "Biblioteca de materiais"],
+    ["chart-no-axes-combined", "Desempenho e evolução"],
+    ["rotate-ccw", "Revisão inteligente"],
+  ].map(([i, t]) => `<li>${I(i)}${t}</li>`).join("");
   A.innerHTML =
-    `<section class=landing><div class=pitch>${brand}` +
-    `<h1>Questões de Direito, materiais e revisão em um só lugar.</h1>` +
-    `<p>Entre ou solicite seu acesso.</p></div>` +
-    `<form class="box login"><h2>${login ? "Entrar" : "Solicitar acesso"}</h2>` +
-    `<div class=row>${B("Entrar", "authScreen('login')", "", login ? "on" : "")}${B("Solicitar acesso", "authScreen('register')", "", login ? "" : "on")}</div><br>` +
+    `<div class=topbar>${brand}<span class=topbar-note>Plataforma de Estudos Jurídicos</span></div>` +
+    `<section class=landing><div class=pitch>` +
+    `<p class=kicker>CONHECIMENTO. PRÁTICA. EVOLUÇÃO.</p>` +
+    `<h1>O Direito se aprende.<br><span>O domínio se constrói.</span></h1>` +
+    `<p>Uma plataforma completa para organizar seus estudos, aprofundar conhecimentos e acompanhar sua evolução acadêmica.</p>` +
+    `<ul class=features>${features}</ul></div>` +
+    `<form class="box login"><h2>${login ? "Bem-vindo ao Estúdio Estudos." : "Solicitar acesso"}</h2>` +
+    `<p class=muted>${login ? "Acesse sua conta e continue seus estudos." : "Preencha seus dados. Seu cadastro fica pendente até o administrador liberar."}</p>` +
     (login
-      ? F("email", "E-mail", "", "text", 'placeholder="Seu e-mail (administrador: admin)" autocomplete="username" inputmode="email"') +
-        F("pw", "Senha", "", "password", 'required autocomplete="current-password"') +
-        `<button class=primary>Entrar</button>`
-      : F("name", "Nome completo", "", "text", 'required autocomplete="name"') +
-        F("email", "E-mail", "", "email", "required autocomplete=\"email\"") +
-        F("phone", "Telefone (com DDD)", "", "tel", 'required autocomplete="tel" placeholder="(86) 99999-9999"') +
-        F("pw", "Crie uma senha", "", "password", 'required minlength=8 autocomplete="new-password"') +
-        `<button class=primary>Solicitar acesso</button><p class=muted>Seu cadastro fica pendente até o administrador liberar. Depois é só entrar com seu e-mail e senha.</p>`) +
-    `<p id=authError class=auth-error hidden></p></form></section>`;
+      ? `<label>E-mail${fieldIcon("mail", `<input id=email type=text placeholder="Seu e-mail" autocomplete=username inputmode=email required>`)}</label>` +
+        `<label>Senha<div class=field>${I("lock")}<input id=pw type=password autocomplete=current-password required><button type=button class=eye onclick=togglePw() aria-label="Mostrar ou ocultar senha">${I("eye")}</button></div></label>` +
+        `<div class=auth-row><label class=remember><input id=remember type=checkbox checked> Lembrar-me</label>` +
+        `<button type=button class=linklike onclick=forgotPw()>Esqueci minha senha</button></div>` +
+        `<button class="primary wide" id=authBtn>Acessar plataforma</button>` +
+        `<div class=divider></div><p class=muted center>Ainda não possui uma conta?</p>` +
+        B("Solicitar acesso", "authScreen('register')", "", "wide ghost")
+      : `<label>Nome completo${fieldIcon("user", `<input id=name type=text autocomplete=name required>`)}</label>` +
+        `<label>E-mail${fieldIcon("mail", `<input id=email type=email autocomplete=email required>`)}</label>` +
+        `<label>Telefone (com DDD)${fieldIcon("phone", `<input id=phone type=tel autocomplete=tel placeholder="(86) 99999-9999" required>`)}</label>` +
+        `<label>Crie uma senha<div class=field>${I("lock")}<input id=pw type=password minlength=8 autocomplete=new-password required><button type=button class=eye onclick=togglePw() aria-label="Mostrar ou ocultar senha">${I("eye")}</button></div></label>` +
+        `<button class="primary wide" id=authBtn>Solicitar acesso</button>` +
+        `<div class=divider></div><p class=muted center>Já possui uma conta?</p>` +
+        B("Entrar", "authScreen('login')", "", "wide ghost")) +
+    `<p id=authError class=auth-error hidden></p>` +
+    `<p class=restricted>${I("shield")} Ambiente de acesso restrito.</p></form></section>`;
   $("form").onsubmit = async (e) => {
     e.preventDefault();
+    const btn = $("#authBtn");
+    btn.disabled = true;
+    btn.textContent = login ? "Acessando…" : "Enviando…";
     try {
       if (login) {
-        await api("login", { email: val("email"), pw: val("pw") });
+        await api("login", { email: val("email"), pw: val("pw"), remember: $("#remember").checked });
         location.reload();
       } else {
         await api("register", {
@@ -201,6 +238,8 @@ function authScreen(mode = "login") {
         msg("Cadastro enviado! Aguarde a liberação do administrador.");
       }
     } catch (e) {
+      btn.disabled = false;
+      btn.textContent = login ? "Acessar plataforma" : "Solicitar acesso";
       let box = $("#authError");
       if (box) {
         box.textContent = e.message;

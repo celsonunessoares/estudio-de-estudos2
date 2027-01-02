@@ -3,15 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Estúdio de Estudos — questões, materiais e revisão</title>
+    <title>Estúdio Estudos — Plataforma de Estudos Jurídicos</title>
     <meta name="description" content="Estude com questões comentadas, materiais do professor, quiz, revisão de erros, meta diária e ranking de acertos." />
-    <meta name="theme-color" content="#465de5" />
-    <meta property="og:title" content="Estúdio de Estudos" />
+    <meta name="theme-color" content="#101C35" />
+    <meta property="og:title" content="Estúdio Estudos" />
     <meta property="og:description" content="Questões, materiais, quiz, revisão de erros e ranking em um só lugar." />
     <meta property="og:type" content="website" />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/static/icon.svg" />
     <link rel="manifest" href="/static/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/static/style.css" />
   </head>
   <body>
@@ -21,13 +24,18 @@
       <article>
         <div class="splash">
           <img src="/static/icon.svg" alt="" width="72" height="72" />
-          <b>Estúdio<span>.</span></b>
+          <b>Estúdio <span>Estudos</span></b>
           <small>Carregando seu espaço de estudos…</small>
         </div>
       </article>
       <footer>
-        <span>Estúdio de Estudos</span>
-        <span>Questões · Materiais · Quiz · Revisão · Ranking</span>
+        <div class="foot-brand"><b>Estúdio <span>Estudos</span></b><small>Plataforma de Estudos Jurídicos</small><small>© <span id="ano"></span> Celso Nunes. Todos os direitos reservados.</small></div>
+        <nav class="foot-links">
+          <button type="button" class="foot-link" onclick="legal('privacidade')">Política de Privacidade</button>
+          <button type="button" class="foot-link" onclick="legal('termos')">Termos de Uso</button>
+          <button type="button" class="foot-link" onclick="legal('suporte')">Suporte</button>
+          <a class="foot-link" href="https://www.instagram.com/celso.the/" target="_blank" rel="noopener noreferrer"><i data-lucide="instagram"></i>@celso.the</a>
+        </nav>
       </footer>
     </main>
     <dialog></dialog>
@@ -37,6 +45,7 @@
     <script>
       if ("serviceWorker" in navigator)
         navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+      document.getElementById("ano").textContent = new Date().getFullYear();
     </script>
   </body>
 </html>

@@ -949,3 +949,67 @@ aside button.on, aside button:hover { box-shadow: inset 3px 0 0 var(--gold); }
 .landing .pitch h1 { color: var(--primary); }
 body.dark .landing .pitch h1 { color: var(--fg); }
 ::selection { background: #c9a84c55; }
+
+/* Identidade Estúdio Estudos — Academic Premium */
+body {
+  --bg: #F5F7FA;
+  --fg: #101C35;
+  --sub: #64748B;
+  --primary: #4355DB;
+  background: linear-gradient(180deg, #F5F7FA, #EEF1F7);
+  font-family: Inter, system-ui, sans-serif;
+}
+body.dark { --primary: #94a8ff; background: var(--bg); }
+h1, h2, .pitch h1, .hero h1, .splash b { font-family: "Playfair Display", Georgia, serif; }
+.primary { background: #4355DB; }
+.primary:hover { background: #3546bd; }
+.brand { color: #101C35; letter-spacing: -.4px; }
+body.dark .brand { color: var(--fg); }
+.brand svg { background: #4355DB; }
+.brand span { color: #4355DB; }
+.topbar { display: flex; justify-content: space-between; align-items: center; max-width: 1120px; margin: 22px auto 0; padding: 0 4px; }
+.topbar .brand { margin: 0; }
+.topbar-note { color: var(--sub); font-size: 13px; letter-spacing: .04em; }
+.landing { max-width: 1120px; margin: 5vh auto 7vh; gap: 56px; }
+.kicker { color: #4355DB; font-weight: 700; letter-spacing: .18em; font-size: 12px; margin: 0 0 18px; }
+.pitch h1 { color: #101C35; font-size: clamp(34px, 4.6vw, 52px); line-height: 1.12; margin: 0 0 18px; }
+body.dark .pitch h1 { color: var(--fg); }
+.pitch h1 span { color: #4355DB; }
+.pitch > p { color: var(--sub); }
+.features { grid-template-columns: 1fr 1fr; gap: 14px 22px; margin-top: 30px; }
+.features svg { color: #4355DB; }
+.landing .login { border-radius: 18px; box-shadow: 0 18px 44px rgba(16,28,53,.10); padding: 30px 28px; }
+.landing .login h2 { font-size: 24px; margin: 0 0 6px; color: #101C35; }
+body.dark .landing .login h2 { color: var(--fg); }
+.field { position: relative; display: flex; align-items: center; }
+.field > svg { position: absolute; left: 12px; width: 17px; height: 17px; color: var(--sub); pointer-events: none; }
+.field input { width: 100%; padding-left: 38px; }
+.field .eye { position: absolute; right: 6px; border: 0; background: none; padding: 7px; color: var(--sub); }
+.auth-row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 16px; }
+.remember { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--sub); margin: 0; }
+.remember input { width: auto; accent-color: #4355DB; }
+.linklike { border: 0; background: none; padding: 4px; color: #4355DB; font-size: 14px; }
+.linklike:hover { background: none; text-decoration: underline; }
+.wide { width: 100%; justify-content: center; padding: 13px; }
+.ghost { background: transparent; }
+.divider { border-top: 1px solid var(--line); margin: 20px 0 14px; }
+.center { text-align: center; }
+.restricted { display: flex; gap: 7px; align-items: center; justify-content: center; color: var(--sub); font-size: 12.5px; margin: 18px 0 0; }
+.restricted svg { width: 15px; height: 15px; }
+footer { align-items: flex-start; padding: 24px 3.4% 30px; }
+.foot-brand { display: grid; gap: 3px; }
+.foot-brand b { color: #101C35; font-size: 16px; }
+body.dark .foot-brand b { color: var(--fg); }
+.foot-brand b span { color: #4355DB; }
+.foot-brand small { color: var(--sub); }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+.foot-link { border: 0; background: none; padding: 4px 2px; color: var(--sub); font-size: 13px; }
+.foot-link:hover { background: none; color: #4355DB; }
+.foot-link svg { width: 16px; height: 16px; }
+@media (max-width: 860px) {
+  .topbar-note { display: none; }
+  .features { grid-template-columns: 1fr; }
+  .landing { gap: 26px; margin-top: 3vh; }
+}
+
+[hidden] { display: none !important; }

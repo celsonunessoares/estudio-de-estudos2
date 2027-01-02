@@ -92,7 +92,7 @@ def headers(r):
             "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
             "Content-Security-Policy": (
                 "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-                "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
                 "connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; "
                 "form-action 'self'; frame-src 'self'; object-src 'self'"
             ),
@@ -194,7 +194,7 @@ def login():
     if email in ("", "admin") and check_password_hash(password, pw):
         _succeed(email)
         session.clear()
-        session.permanent = True
+        session.permanent = bool(data.get("remember", True))
         session.update(ok=True, role="admin", name="Administrador", email="")
         return jsonify(role="admin", name="Administrador")
     with db() as c:
@@ -213,7 +213,7 @@ def login():
         return jsonify(erro=msg), 403
     _succeed(email)
     session.clear()
-    session.permanent = True
+    session.permanent = bool(data.get("remember", True))
     session.update(ok=True, role="user", uid=row[0], name=row[1], email=row[2])
     return jsonify(role="user", name=row[1])
 
