@@ -1446,7 +1446,7 @@ function start() {
   if (mode == 2 || $("#shuffle").checked) mix(list);
   if ((n == 8 && !(+val("num") >= 1)) || (mode == 6 && !(limit > 0)))
     return msg("Informe um valor positivo.");
-  list = list.slice(0, n == 7 ? list.length : n == 8 ? +val("num") : amount[n]);
+  list = list.slice(0, Math.min(120, n == 7 ? list.length : n == 8 ? +val("num") : amount[n]));
   if (!list.length) return msg("Nenhuma questão disponível com esses filtros.");
   if (X.run && !confirm("Substituir o quiz pausado?")) return;
   begin(list, mode, limit, $("#alts").checked);
@@ -1506,14 +1506,14 @@ function quiz() {
     live = X.q.find((v) => v.id == q.id),
     show = r.mode === 0 && a.answer != null,
     v = pct(r.pos + 1, r.items.length);
-  A.innerHTML = `<div class=quiz>${box(`<div class=line><b>${esc(names()[q.d])} · ${modes[r.mode]}</b><strong id=clock>${clock(r.limit ? r.limit - elapsed() : elapsed())}</strong>${B("Pausar", "go(3,d)", "pause")}</div><br>Questão ${r.pos + 1} de ${r.items.length} · ${v}%${bar(v)}<h2>${esc(q.text)}</h2>${q.pic ? `<img src="/f/${esc(q.pic)}">` : ""}${a.order.map((k, j) => B(letters[j] + "    " + q.opts[k], `pick(${j})`, "", "option " + (show && k == q.key ? "good" : k == (a.answer ?? a.pick) ? (show ? "bad" : "on") : ""))).join("")}${show ? box((q.key == a.answer ? "Acertou!" : "Resposta incorreta.") + " " + esc(q.comment)) : a.answer != null ? "Resposta confirmada" : P("Confirmar resposta", "answer()")}<br><br>${row(B("Anterior", "move(-1)") + B("Pular", "skip()") + B("Próxima", "move(1)") + B("Finalizar", "finish()"))}`)}${row(
+  A.innerHTML = `<div class=quiz>${box(`<div class=line><b>${esc(names()[q.d])} · ${modes[r.mode]}</b><strong id=clock>${clock(r.limit ? r.limit - elapsed() : elapsed())}</strong>${B("Pausar", "go(3,d)", "pause")}</div><br>Questão ${r.pos + 1} de ${r.items.length} · ${v}%${bar(v)}<h2>${esc(q.text)}</h2>${q.pic ? `<img src="/f/${esc(q.pic)}">` : ""}${a.order.map((k, j) => B(letters[j] + "    " + q.opts[k], `pick(${j})`, "", "option " + (show && k == q.key ? "good" : k == (a.answer ?? a.pick) ? (show ? "bad" : "on") : ""))).join("")}${show ? box((q.key == a.answer ? "✓ Acertou!" : "✗ Resposta incorreta.") + " " + esc(q.comment)) : a.answer != null ? (r.mode == 1 ? "Resposta registrada — você pode trocar até finalizar." : "Resposta confirmada") : P("Confirmar resposta", "answer()")}${B(a.mark ? "★ Marcada pra revisão" : "Marcar pra revisão", "markQ()", "flag")}<br><br>${row(B("Anterior", "move(-1)") + B("Pular", "skip()") + B("Próxima", "move(1)") + B("Finalizar", "finish()"))}`)}${row(
     (live
       ? B(live.fav ? "Desfavoritar" : "Favoritar", "flag(false)", "star") +
         B("Reportar erro", "flag(true)", "flag")
       : "") +
       sel(
         "jump",
-        r.items.map((x, i) => i + 1 + (x.answer != null ? " ✓" : "")),
+        r.items.map((x, i) => i + 1 + (x.answer != null ? " ✓" : " ○") + (x.mark ? " ★" : "")),
         r.pos,
         "X.run.pos=+this.value;save();quiz()",
       ),
@@ -1544,11 +1544,17 @@ function skip() {
 }
 function pick(j) {
   let a = X.run.items[X.run.pos];
-  if (a.answer == null && j < a.order.length) {
+  if ((a.answer == null || X.run.mode == 1) && j < a.order.length) {
     a.pick = a.order[j];
+    if (X.run.mode == 1 && a.answer != null) a.answer = a.pick;
     save();
     quiz();
   }
+}
+function markQ() {
+  let a = X.run.items[X.run.pos];
+  a.mark = !a.mark;
+  save(); quiz();
 }
 function answer() {
   let a = X.run.items[X.run.pos];
@@ -1586,7 +1592,7 @@ function result(i) {
   let r = X.history[i],
     { total, ok, bad, v } = summary(r.items);
   A.innerHTML =
-    `<h1>Resultado do quiz</h1>${box(`<h2>${v}% de aproveitamento · Nota ${((10 * ok) / r.items.length).toFixed(1).replace(".", ",")}</h2>${total ? `<div class=bar style="background:#e86173;--c:#0caa80"><i style="width:${v}%"></i></div>` : ""}${total} respondidas · ${ok} acertos · ${bad} erros · ${r.items.length - total} em branco · ${clock(r.time)}`)}${row(B("Refazer quiz", `redo(${i},false)`) + (bad ? B("Refazer somente os erros", `redo(${i},true)`) : "") + P("Novo quiz", "go(3,d)") + B("Voltar à disciplina", `go(12,${r.items[0].q.d})`) + B("Salvar PDF", "window.print()"))}<br><h2>Gabarito e revisão</h2>` +
+    `<h1>Resultado do quiz</h1>${box(`<h2>${v}% de aproveitamento · Nota ${((10 * ok) / r.items.length).toFixed(1).replace(".", ",")}</h2>${total ? `<div class=bar style="background:#e86173;--c:#0caa80"><i style="width:${v}%"></i></div>` : ""}${total} respondidas · ${ok} acertos · ${bad} erros · ${r.items.length - total} em branco · tempo ${clock(r.time)}`)}${topicResult(r)}${row(B("Refazer quiz", `redo(${i},false)`) + (bad ? B("Refazer somente os erros", `redo(${i},true)`) : "") + P("Novo quiz", "go(3,d)") + B("Voltar à disciplina", `go(12,${r.items[0].q.d})`) + B("Salvar PDF", "window.print()"))}<br><h2>Gabarito e revisão</h2>` +
     r.items
       .map(({ q, order, answer }, j) =>
         box(
@@ -1603,6 +1609,20 @@ function result(i) {
       .join("");
   icons();
   scrollTo(0, 0);
+}
+function topicResult(r) {
+  const by = {};
+  r.items.forEach((a) => {
+    const k = a.q.topic || "Geral";
+    by[k] = by[k] || { n: 0, ok: 0 };
+    if (a.answer != null) { by[k].n++; by[k].ok += a.answer === a.q.key; }
+  });
+  const rows = Object.entries(by).filter(([, v]) => v.n).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n);
+  if (!rows.length) return "";
+  const weak = rows.filter(([, v]) => v.ok < v.n).map(([k]) => k);
+  return box(`<h3>Desempenho por assunto</h3>` +
+    rows.map(([k, v]) => `<div class=line><span>${esc(k)}</span><b>${pct(v.ok, v.n)}% (${v.ok} de ${v.n})</b></div>${bar(pct(v.ok, v.n))}`).join("") +
+    (weak.length ? `<p class=muted>Pontos que precisam de revisão: <b>${esc(weak.join(", "))}</b></p>` : `<p class=muted>Nenhum ponto fraco neste simulado. Bom trabalho!</p>`));
 }
 function redo(i, wrong) {
   let r = X.history[i];
