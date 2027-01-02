@@ -1021,3 +1021,10 @@ body.dark .foot-brand b { color: var(--fg); }
 .tabs button.on { background: #4355DB; color: white; border-color: transparent; }
 .big { font-size: 30px; font-weight: 700; color: #101C35; margin: 6px 0; }
 body.dark .big { color: var(--fg); }
+
+/* Início responsivo no computador */
+.grid.hoje { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid.hoje .box h3 { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 1200px) { .grid.hoje { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .grid.hoje { grid-template-columns: 1fr; } }
+.hero h1 { font-size: clamp(26px, 3vw, 36px); }

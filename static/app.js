@@ -60,7 +60,7 @@ const colors = [
     "atom flask-conical calculator globe-2 dna lightbulb brain code microscope music palette pencil".split(" "),
   ),
   menu = [
-    "Hoje",
+    "Início",
     "Disciplinas",
     "Materiais",
     "Iniciar Quiz",
