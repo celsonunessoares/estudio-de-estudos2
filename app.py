@@ -772,22 +772,40 @@ def ai_questions():
         'formato {"questoes":[{"enunciado":"...","alternativas":["...","...","...","...","..."],'
         '"correta":"A","comentario":"...","assunto":"...","dificuldade":"Média"}]}.'
     )
-    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+    models = [os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(), "gemini-3.5-flash-lite", "gemini-2.5-flash"]
     body = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"},
         }
     ).encode()
-    req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        data=body,
-        headers={"Content-Type": "application/json", "x-goog-api-key": key},
-        method="POST",
-    )
+    payload = None
+    last_error = None
+    for model in models:
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            data=body,
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                payload = json.loads(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            last_error = e
+            if e.code not in (429, 500, 502, 503):
+                break
+        except Exception:
+            last_error = None
+            continue
+    if payload is None:
+        e = last_error
+        if e is None:
+            return jsonify(erro="Não consegui falar com o Gemini agora. Tente de novo em alguns minutos."), 502
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            payload = json.loads(r.read())
+        if payload is None:
+            raise last_error
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "ignore")[:300]
         if e.code == 429:
